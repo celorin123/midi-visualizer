@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>极简双色 MIDI 音频可视化工作室</title>
+  <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2375B9BD'/%3E%3Crect x='7' y='5' width='3' height='22' fill='%23FFFFFF'/%3E%3Ccircle cx='8.5' cy='16' r='4.5' fill='%2375B9BD' stroke='%23FFFFFF' stroke-width='2.5'/%3E%3Crect x='14' y='14.5' width='13' height='3' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #75B9BD;
+      --fg: #FFFFFF;
+      --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-math: "STIX Two Text", "Cambria Math", "Times New Roman", Georgia, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 数学排版：英文斜体，数字与符号正体 */
+    .mi {
+      font-family: var(--font-math);
+      font-style: italic;
+    }
+
+    .mn {
+      font-family: var(--font-math);
+      font-style: normal;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 顶部标题栏 */
+    .top-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--fg);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-credit {
+      font-size: 11px;
+      font-weight: 400;
+    }
+
+    .header-hint {
+      font-size: 11px;
+    }
+
+    /* 严格双色基础控件 */
+    button, .btn-label, select {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border: 1.5px solid var(--fg);
+      border-radius: 4px;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: none;
+    }
+
+    button:hover:not(:disabled), .btn-label:hover {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+
+    button.active {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+
+    button:disabled {
+      border-style: dashed;
+      cursor: not-allowed;
+    }
+
+    .compact-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-width: 1px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 5px 8px;
+      border: 1.5px solid var(--fg);
+      border-radius: 4px;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-math);
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus, select:focus {
+      outline: 2px solid var(--fg);
+      outline-offset: 1px;
+    }
+
+    /* 严格双色滑块 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 18px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: var(--fg);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -5px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2px solid var(--fg);
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: var(--fg);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2px solid var(--fg);
+    }
+
+    /* 卡片容器 */
+    .panel-card {
+      border: 2px solid var(--fg);
+      border-radius: 6px;
+      background-color: var(--bg);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 13px;
+      border-bottom: 1.5px solid var(--fg);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .panel-body {
+      padding: 13px;
+    }
+
+    /* 1. 置顶可视化预览区 */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: var(--bg);
+      border-bottom: 1.5px solid var(--fg);
+      overflow: hidden;
+    }
+
+    #vizCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 10px;
+      border: 2px dashed var(--fg);
+      background-color: var(--bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .transport-bar {
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-cluster {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .time-readout {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 4px;
+    }
+
+    .status-line {
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 2. 中部严格双色配色面板 */
+    .color-layout {
+      display: grid;
+      grid-template-columns: 164px 1fr 270px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .color-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .wheel-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #hueWheelCanvas {
+      width: 152px;
+      height: 152px;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .color-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .target-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pending-badge {
+      padding: 2px 7px;
+      border: 1px dashed var(--fg);
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .pending-badge.hidden {
+      display: none;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .hex-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .memory-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-left: 1.5px solid var(--fg);
+      padding-left: 14px;
+    }
+
+    @media (max-width: 860px) {
+      .memory-panel {
+        border-left: none;
+        border-top: 1.5px solid var(--fg);
+        padding-left: 0;
+        padding-top: 12px;
+      }
+    }
+
+    .memory-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 205px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .memory-item {
+      width: 100%;
+      justify-content: space-between;
+      padding: 5px 8px;
+      font-weight: 400;
+      text-align: left;
+    }
+
+    .memory-name {
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .memory-hex {
+      font-size: 11px;
+    }
+
+    /* 3. 底部高级设置（默认折叠） */
+    .accordion-trigger {
+      width: 100%;
+      border: none;
+      border-radius: 0;
+      justify-content: space-between;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .accordion-trigger:hover {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+
+    .accordion-content {
+      display: none;
+      border-top: 1.5px solid var(--fg);
+      padding: 14px;
+    }
+
+    .accordion-content.open {
+      display: block;
+    }
+
+    .adv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 860px) {
+      .adv-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sub-box {
+      border: 1.5px solid var(--fg);
+      border-radius: 5px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-title {
+      font-size: 12px;
+      font-weight: 700;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--fg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* MIDI 文件芯片与通道列表 */
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 105px;
+      overflow-y: auto;
+    }
+
+    .file-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 7px;
+      border: 1px solid var(--fg);
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .channel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .channel-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px;
+      border: 1px solid var(--fg);
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .channel-item.inactive {
+      border-style: dashed;
+    }
+
+    .channel-item.drag-over {
+      outline: 2px solid var(--fg);
+      outline-offset: -2px;
+    }
+
+    .drag-handle {
+      cursor: grab;
+      padding: 0 3px;
+      font-size: 14px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .channel-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .check-box {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--fg);
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .check-box.checked {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+
+    .small-badge {
+      border: 1px solid var(--fg);
+      border-radius: 3px;
+      padding: 0 4px;
+      font-size: 10px;
+      line-height: 15px;
+      flex-shrink: 0;
+    }
+
+    .truncate {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 严格双色像素颗粒度旋钮 */
+    .knob-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    #pixelKnobSvg {
+      width: 78px;
+      height: 78px;
+      cursor: ns-resize;
+      flex-shrink: 0;
+      outline: none;
+      touch-action: none;
+    }
+
+    .knob-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+    }
+
+    .empty-hint {
+      font-size: 11px;
+      padding: 8px;
+      border: 1px dashed var(--fg);
+      border-radius: 4px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部标题栏 -->
+    <header class="top-header">
+      <div class="brand-group">
+        <h1 class="brand-title">极简双色 MIDI 音频可视化工作室</h1>
+        <span class="brand-credit">（<span class="mi">Made by Gemini with Nemoko</span>）</span>
+      </div>
+      <div class="header-hint">支持直接拖入 <span class="mi">.mid</span> 或音频文件到页面 · 画布内可拖动摆锤摆心</div>
+    </header>
+
+    <!-- 1. 置顶可视化预览与播放导出控制条 -->
+    <section class="panel-card" aria-label="可视化预览">
+      <div id="stageWrap" class="stage-wrap">
+        <canvas id="vizCanvas" width="1280" height="720"></canvas>
+        <div id="dropOverlay" class="drop-overlay">松开鼠标导入 .mid 或音频文件</div>
+      </div>
+
+      <div class="transport-bar">
+        <div class="transport-row">
+          <div class="btn-cluster">
+            <button id="playPauseBtn" type="button">播放</button>
+            <button id="stopBtn" type="button">停止</button>
+            <span id="timeReadout" class="time-readout mn">00:00 / 00:00</span>
+          </div>
+
+          <div class="btn-cluster">
+            <button id="quickModeBtn" type="button" class="active">分轨模式</button>
+            <button id="quickPendulumBtn" type="button">节拍摆锤：关</button>
+            <label for="midiFileInput" class="btn-label">导入 <span class="mi">.mid</span></label>
+            <input id="midiFileInput" type="file" accept=".mid,.midi,audio/midi" multiple />
+            <label for="audioFileInput" class="btn-label">音频</label>
+            <input id="audioFileInput" type="file" accept=".mp3,.wav,.ogg,.m4a,.aac,.flac,.webm,audio/*" />
+          </div>
+
+          <div class="btn-cluster">
+            <select id="exportFormatSelect" aria-label="视频导出格式"></select>
+            <button id="exportBtn" type="button">导出视频</button>
+          </div>
+        </div>
+
+        <input id="seekSlider" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+
+        <div class="status-line">
+          <span id="trackStatusText">已载入内置示例曲目 1</span>
+          <span id="exportStatusText">就绪 · 可直接预览或导出 60FPS 音画同步视频</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 中部常驻：严格双色配色与颜色记忆库 -->
+    <section class="panel-card" aria-label="双色配色设置">
+      <div class="panel-header">
+        <span>颜色设置（严格双色 <span class="mi">B</span> / <span class="mi">C</span>）</span>
+        <span id="colorPairName" style="font-weight:400; font-size:12px;">青瓷蓝 / 纯白</span>
+      </div>
+      <div class="panel-body">
+        <div class="color-layout">
+          <!-- 严格双色色相环 -->
+          <div class="wheel-box">
+            <canvas id="hueWheelCanvas" width="152" height="152" aria-label="双色色相环"></canvas>
+            <span id="hslReadout" class="mn" style="font-size:11px;">H 183° · S 36% · L 60%</span>
+          </div>
+
+          <!-- 色盘参数与 Hex 输入 -->
+          <div class="color-editor">
+            <div class="target-tabs">
+              <button id="editBgBtn" type="button" class="compact-btn active">编辑背景色 <span class="mi">B</span></button>
+              <button id="editFgBtn" type="button" class="compact-btn">编辑内容色 <span class="mi">C</span></button>
+              <span id="pendingBadge" class="pending-badge hidden">待应用</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <span>饱和度 <span class="mi">S</span></span>
+                <span id="satValText" class="mn">36%</span>
+              </div>
+              <input id="satSlider" type="range" min="0" max="100" step="1" value="36" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <span>明度 <span class="mi">L</span></span>
+                <span id="litValText" class="mn">60%</span>
+              </div>
+              <input id="litSlider" type="range" min="0" max="100" step="1" value="60" />
+            </div>
+
+            <div class="hex-grid">
+              <div>
+                <label for="bgHexInput" style="font-size:11px; display:block; margin-bottom:3px;">背景色 <span class="mi">B</span> (<span class="mi">Hex</span>)</label>
+                <input id="bgHexInput" type="text" value="#75B9BD" maxlength="7" spellcheck="false" />
+              </div>
+              <div>
+                <label for="fgHexInput" style="font-size:11px; display:block; margin-bottom:3px;">内容色 <span class="mi">C</span> (<span class="mi">Hex</span>)</label>
+                <input id="fgHexInput" type="text" value="#FFFFFF" maxlength="7" spellcheck="false" />
+              </div>
+            </div>
+
+            <div class="btn-cluster" style="justify-content:space-between; padding-top:2px;">
+              <div class="btn-cluster">
+                <button id="applyColorBtn" type="button" class="compact-btn">应用并记忆</button>
+                <button id="revertColorBtn" type="button" class="compact-btn">还原</button>
+              </div>
+              <div class="btn-cluster">
+                <button id="invertColorBtn" type="button" class="compact-btn">反色</button>
+                <button id="resetDefaultColorBtn" type="button" class="compact-btn">恢复默认</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 颜色记忆库 -->
+          <div class="memory-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:700; font-size:12px;">颜色记忆库</span>
+              <span style="font-size:11px;">点击即应用</span>
+            </div>
+            <div id="colorMemoryList" class="memory-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 底部可折叠：高级设置（默认收起） -->
+    <section class="panel-card" aria-label="高级设置">
+      <button id="advToggleBtn" type="button" class="accordion-trigger" aria-expanded="false">
+        <span>高级设置（多 MIDI 叠轨 · 通道排序 · 音频同步 · 像素颗粒度 · 几何与摆锤）</span>
+        <span id="advToggleIcon" class="mn">+ 展开</span>
+      </button>
+
+      <div id="advContent" class="accordion-content">
+        <div class="adv-grid">
+          <!-- (A) 多 MIDI 与外部音频管理 -->
+          <div class="sub-box">
+            <div class="sub-title">
+              <span>多 <span class="mi">MIDI</span> 文件与外部音频</span>
+              <span style="font-size:10px; font-weight:400;">支持多选与追加叠轨</span>
+            </div>
+
+            <div class="btn-cluster">
+              <label for="appendMidiInput" class="btn-label compact-btn">追加 <span class="mi">.mid</span> 通道</label>
+              <input id="appendMidiInput" type="file" accept=".mid,.midi,audio/midi" multiple />
+              <button id="clearMidiBtn" type="button" class="compact-btn">清空 <span class="mi">.mid</span></button>
+              <button id="demo1Btn" type="button" class="compact-btn">示例 1：巴洛克和声</button>
+              <button id="demo2Btn" type="button" class="compact-btn">示例 2：爵士圆舞曲</button>
+            </div>
+
+            <div id="midiFileList" class="file-list"></div>
+
+            <div style="border-top:1px solid var(--fg); padding-top:8px; display:flex; flex-direction:column; gap:7px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                <span id="audioFileStatus" class="truncate" style="font-size:11px;">音频源：内置 MIDI 合成器</span>
+                <button id="removeAudioBtn" type="button" class="compact-btn" disabled>移除音频</button>
+              </div>
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <span>外部音频同步偏移</span>
+                  <span id="audioOffsetText" class="mn">0 ms</span>
+                </div>
+                <input id="audioOffsetSlider" type="range" min="-500" max="500" step="5" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- (B) 通道列表、可见性与上下排序 -->
+          <div class="sub-box">
+            <div class="sub-title">
+              <span>通道筛选与上下顺序</span>
+              <span style="font-size:10px; font-weight:400;">拖拽 ≡ 或点 ↑↓ 重排分轨</span>
+            </div>
+
+            <div class="btn-cluster" style="justify-content:space-between;">
+              <div class="btn-cluster">
+                <button id="selectAllChBtn" type="button" class="compact-btn">全选</button>
+                <button id="resetChOrderBtn" type="button" class="compact-btn">重置顺序</button>
+              </div>
+              <button id="audioSyncFilterBtn" type="button" class="compact-btn active">音频同步筛选：开</button>
+            </div>
+
+            <div id="channelList" class="channel-list"></div>
+          </div>
+
+          <!-- (C) 全局像素颗粒度与几何参数 -->
+          <div class="sub-box">
+            <div class="sub-title">
+              <span>全局像素化颗粒度与几何参数</span>
+              <span style="font-size:10px; font-weight:400;">不影响页面布局</span>
+            </div>
+
+            <div class="knob-row">
+              <svg id="pixelKnobSvg" viewBox="0 0 80 80" tabindex="0" role="slider" aria-label="全局像素颗粒度旋钮" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <circle cx="40" cy="40" r="34" fill="var(--bg)" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 3" />
+                <circle cx="40" cy="40" r="25" fill="var(--bg)" stroke="var(--fg)" stroke-width="2" />
+                <line id="knobPointer" x1="40" y1="40" x2="40" y2="18" stroke="var(--fg)" stroke-width="2.5" stroke-linecap="round" />
+                <circle cx="40" cy="40" r="3" fill="var(--fg)" />
+              </svg>
+              <div class="knob-meta">
+                <div><strong>像素颗粒度旋钮</strong>（拖拽 / 滚轮 / 双击重置）</div>
+                <div>逻辑分辨率：<span id="resReadout" class="mn">1280 × 720</span></div>
+                <div>面积比例：<span id="areaReadout" class="mn">100%</span>（最粗 20% ≈ 1/5）</div>
+              </div>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <span>统一线粗 <span class="mi">T</span>（竖线 / 音符 / 摆线）</span>
+                <span id="thicknessText" class="mn">4 px</span>
+              </div>
+              <input id="thicknessSlider" type="range" min="2" max="10" step="1" value="4" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <span>音符流速 <span class="mi">v</span></span>
+                <span id="speedText" class="mn">280 px/s</span>
+              </div>
+              <input id="speedSlider" type="range" min="120" max="600" step="10" value="280" />
+            </div>
+          </div>
+
+          <!-- (D) 模式与节拍摆锤设置 -->
+          <div class="sub-box">
+            <div class="sub-title">
+              <span>显示模式与节拍摆锤</span>
+              <span style="font-size:10px; font-weight:400;">初始铅垂正拍对齐</span>
+            </div>
+
+            <div class="btn-cluster">
+              <button id="advModeBtn" type="button" class="compact-btn active">分轨模式（虚线相连）</button>
+              <button id="advPendulumBtn" type="button" class="compact-btn">节拍摆锤：关</button>
+              <button id="resetPivotBtn" type="button" class="compact-btn">归位顶端</button>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-label-row">
+                <span>摆锤摆速（独立调节最高点停留时间）</span>
+                <span id="swingSpeedText" class="mn">1.40×</span>
+              </div>
+              <input id="swingSpeedSlider" type="range" min="0.60" max="3.50" step="0.05" value="1.40" />
+            </div>
+
+            <div style="font-size:11px;">
+              摆心默认固定在竖线上顶端 (<span class="mn">128, 128</span>)，可直接在预览画布中用鼠标拖动摆放。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         1. 安全存储与基础常量
+         ======================================================================= */
+      const VIRTUAL_W = 1280;
+      const VIRTUAL_H = 720;
+      const LINE_MARGIN = 128; // 竖线距左、上、下边界严格等距 128px
+      const GROW_SEC = 0.065;
+      const SHRINK_SEC = 0.18;
+      const MAX_PIXEL_SCALE = 2.23776; // 1280 / 2.23776 ≈ 572, 720 / 2.23776 ≈ 322 (~20% 面积)
+      const STORAGE_KEY = 'bicolor_midi_studio_colors_v2';
+      const MAX_MEMORY = 12;
+
+      function safeGet(key) {
+        try { return window.localStorage ? window.localStorage.getItem(key) : null; } catch (_) { return null; }
+      }
+      function safeSet(key, val) {
+        try { if (window.localStorage) window.localStorage.setItem(key, val); } catch (_) {}
+      }
+
+      const GM_INSTRUMENTS = [
+        '大钢琴', '明亮钢琴', '电大钢琴', '酒吧钢琴', '电钢琴 1', '电钢琴 2', '羽管键琴', '击弦古钢琴',
+        '钢片琴', '钟琴', '八音盒', '颤音琴', '马林巴', '木琴', '管钟', '扬琴',
+        '拉杆风琴', '打击风琴', '摇滚风琴', '教堂管风琴', '簧风琴', '手风琴', '口琴', '探戈手风琴',
+        '尼龙吉他', '钢弦吉他', '爵士吉他', '清音电吉他', '闷音电吉他', '过载吉他', '失真吉他', '吉他泛音',
+        '原声贝斯', '指弹贝斯', '拨片贝斯', '无品贝斯', '击弦贝斯 1', '击弦贝斯 2', '合成贝斯 1', '合成贝斯 2',
+        '小提琴', '中提琴', '大提琴', '低音提琴', '颤弓弦乐', '拨奏弦乐', '竖琴', '定音鼓',
+        '弦乐合奏 1', '弦乐合奏 2', '合成弦乐 1', '合成弦乐 2', '人声合唱 Aah', '人声 Ooh', '合成人声', '管弦重击',
+        '小号', '长号', '大号', '弱音小号', '圆号', '铜管组', '合成铜管 1', '合成铜管 2',
+        '高音萨克斯', '中音萨克斯', '次中音萨克斯', '上低音萨克斯', '双簧管', '英国管', '巴松管', '单簧管',
+        '短笛', '长笛', '竖笛', '排箫', '吹瓶', '尺八', '口哨', '陶笛',
+        '方波主音', '锯齿波主音', '汽笛主音', '吹管主音', '电吉他主音', '人声主音', '五度主音', '贝斯主音',
+        '新时代铺底', '温暖铺底', '复音合成', '合唱铺底', '弓弦铺底', '金属铺底', '光环铺底', '扫频铺底'
+      ];
+
+      // ~60色中文近似色名词典（感知加权匹配）
+      const CN_COLORS = [
+        ['纯黑', 0, 0, 0], ['墨黑', 24, 26, 30], ['炭灰', 54, 58, 64], ['深灰', 88, 92, 98],
+        ['中灰', 128, 128, 128], ['银灰', 176, 180, 184], ['浅灰', 216, 220, 224], ['米白', 246, 243, 235],
+        ['纯白', 255, 255, 255], ['象牙白', 252, 248, 228], ['月白', 218, 228, 242], ['青瓷蓝', 117, 185, 189],
+        ['朱红', 228, 56, 46], ['绯红', 198, 38, 52], ['茜红', 176, 48, 66], ['枣红', 126, 28, 36],
+        ['胭脂', 168, 42, 74], ['珊瑚红', 240, 114, 102], ['桃红', 244, 128, 158], ['樱花粉', 248, 198, 212],
+        ['橘红', 238, 106, 42], ['橙黄', 244, 152, 42], ['杏黄', 246, 188, 116], ['琥珀', 208, 134, 34],
+        ['赭石', 152, 86, 52], ['棕褐', 112, 68, 42], ['咖啡', 78, 52, 36], ['驼色', 184, 152, 118],
+        ['明黄', 246, 218, 46], ['鹅黄', 248, 232, 132], ['姜黄', 216, 178, 52], ['橄榄黄', 142, 134, 52],
+        ['草绿', 118, 186, 68], ['嫩绿', 168, 222, 112], ['翠绿', 48, 172, 92], ['松绿', 24, 104, 72],
+        ['墨绿', 18, 64, 48], ['竹青', 118, 152, 112], ['豆绿', 154, 188, 138], ['薄荷绿', 156, 228, 198],
+        ['青瓷', 128, 190, 178], ['碧青', 38, 166, 154], ['孔雀青', 18, 126, 136], ['深青', 16, 82, 92],
+        ['天青', 132, 198, 228], ['湖蓝', 52, 164, 214], ['蔚蓝', 46, 128, 228], ['钴蓝', 32, 82, 196],
+        ['宝蓝', 24, 56, 152], ['靛蓝', 38, 48, 112], ['藏青', 22, 32, 68], ['雾蓝', 138, 164, 186],
+        ['石板蓝', 92, 112, 138], ['薰衣草', 182, 156, 226], ['紫罗兰', 138, 86, 214], ['丁香紫', 196, 168, 214],
+        ['葡萄紫', 102, 48, 134], ['深紫', 58, 24, 82], ['品红', 218, 46, 146], ['玫红', 198, 48, 116]
+      ];
+
+      /* =======================================================================
+         2. 全局应用状态
+         ======================================================================= */
+      const state = {
+        committedBgHex: '#75B9BD',
+        committedFgHex: '#FFFFFF',
+        previewBgHex: '#75B9BD',
+        previewFgHex: '#FFFFFF',
+        bgRgb: [117, 185, 189],
+        fgRgb: [255, 255, 255],
+        editingTarget: 'bg',
+        colorMemory: [],
+
+        // 像素与几何参数
+        pixelNorm: 0, // 0 = 最细 1280x720, 1 = 最粗 572x322 (~20% 面积)
+        lineThickness: 4,
+        flowSpeed: 280,
+        alphaMode: false, // false = 默认分轨模式, true = α 模式
+
+        // 节拍摆锤
+        pendulumEnabled: false,
+        pendulumPivot: { x: LINE_MARGIN, y: LINE_MARGIN },
+        pendulumSwingSpeed: 1.40,
+        draggingPivot: false,
+
+        // MIDI 与多文件叠轨
+        midiFiles: [],
+        notes: [],
+        tempoMap: [{ tick: 0, tempoUs: 500000, bpm: 120, time: 0, beat: 0 }],
+        timeSigMap: [{ tick: 0, num: 4, den: 4, time: 0 }],
+        channels: [],
+        defaultChannelOrder: [],
+        selectedChannels: new Set(),
+        audioSyncFilter: true,
+        midiDuration: 0,
+        duration: 0,
+
+        // 外部音频
+        extAudioBuffer: null,
+        extAudioName: '',
+        extAudioOffsetMs: 0,
+
+        // 播放与导出
+        isPlaying: false,
+        isExporting: false,
+        exportFormat: 'mp4',
+        currentTime: 0,
+        playStartPerf: 0,
+        playOffsetSec: 0,
+        lastScheduledTime: -1
+      };
+
+      /* =======================================================================
+         3. 颜色工具（Hex <-> RGB <-> HSL + 中文近似色名 + 双色 Favicon）
+         ======================================================================= */
+      function normalizeHex(str) {
+        if (!str) return null;
+        let s = String(str).trim().toUpperCase();
+        if (!s.startsWith('#')) s = '#' + s;
+        if (/^#[0-9A-F]{3}$/.test(s)) {
+          s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+        }
+        return /^#[0-9A-F]{6}$/.test(s) ? s : null;
+      }
+
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function rgbToHex(r, g, b) {
+        const to2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0').toUpperCase();
+        return `#${to2(r)}${to2(g)}${to2(b)}`;
+      }
+
+      function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+            case g: h = ((b - r) / d + 2) / 6; break;
+            case b: h = ((r - g) / d + 4) / 6; break;
+          }
+        }
+        return [Math.round(h * 360) % 360, Math.round(s * 100), Math.round(l * 100)];
+      }
+
+      function hslToRgb(h, s, l) {
+        h = ((h % 360) + 360) % 360 / 360;
+        s = Math.max(0, Math.min(100, s)) / 100;
+        l = Math.max(0, Math.min(100, l)) / 100;
+        if (s === 0) {
+          const v = Math.round(l * 255);
+          return [v, v, v];
+        }
+        const hue2rgb = (p, q, t) => {
+          if (t < 0) t += 1;
+          if (t > 1) t -= 1;
+          if (t < 1 / 6) return p + (q - p) * 6 * t;
+          if (t < 1 / 2) return q;
+          if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+          return p;
+        };
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        return [
+          Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+          Math.round(hue2rgb(p, q, h) * 255),
+          Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+        ];
+      }
+
+      function getChineseColorName(hex) {
+        const [r, g, b] = hexToRgb(hex);
+        let bestName = '中灰';
+        let bestDist = Infinity;
+        for (let i = 0; i < CN_COLORS.length; i++) {
+          const [name, cr, cg, cb] = CN_COLORS[i];
+          const rMean = (r + cr) * 0.5;
+          const dr = r - cr, dg = g - cg, db = b - cb;
+          const dist = (2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db;
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestName = name;
+          }
+        }
+        return bestName;
+      }
+
+      function updateFavicon(bgHex, fgHex) {
+        const link = document.getElementById('dynamicFavicon');
+        if (!link) return;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+          `<rect width="32" height="32" fill="${bgHex}"/>` +
+          `<rect x="7" y="5" width="3" height="22" fill="${fgHex}"/>` +
+          `<circle cx="8.5" cy="16" r="4.5" fill="${bgHex}" stroke="${fgHex}" stroke-width="2.5"/>` +
+          `<rect x="14" y="14.5" width="13" height="3" fill="${fgHex}"/>` +
+          `</svg>`;
+        link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+
+      /* =======================================================================
+         4. 标准 MIDI 二进制解析器 (SMF Format 0 & 1) + 内置多通道示例
+         ======================================================================= */
+      function parseMidiBuffer(arrayBuffer, fileName) {
+        const view = new DataView(arrayBuffer);
+        let pos = 0;
+        const len = view.byteLength;
+
+        const readStr = (n) => {
+          let s = '';
+          for (let i = 0; i < n && pos < len; i++) s += String.fromCharCode(view.getUint8(pos++));
+          return s;
+        };
+        const readU32 = () => { const v = view.getUint32(pos, false); pos += 4; return v; };
+        const readU16 = () => { const v = view.getUint16(pos, false); pos += 2; return v; };
+        const readVarLen = () => {
+          let val = 0;
+          for (let i = 0; i < 4 && pos < len; i++) {
+            const b = view.getUint8(pos++);
+            val = (val << 7) | (b & 0x7f);
+            if ((b & 0x80) === 0) break;
+          }
+          return val;
+        };
+
+        if (len < 14 || readStr(4) !== 'MThd') {
+          throw new Error(`无效的 MIDI 文件头：${fileName}`);
+        }
+        const headerLen = readU32();
+        readU16(); // format
+        const numTracks = readU16();
+        const division = readU16();
+        if (headerLen > 6) pos += headerLen - 6;
+        const ppq = (division & 0x8000) ? 480 : (division || 480);
+
+        const tempoEvents = [{ tick: 0, tempoUs: 500000 }];
+        const timeSigEvents = [{ tick: 0, num: 4, den: 4 }];
+        const rawNotes = [];
+        const channelPrograms = new Map();
+
+        for (let t = 0; t < numTracks && pos + 8 <= len; t++) {
+          const chunkId = readStr(4);
+          const chunkLen = readU32();
+          const trackEnd = Math.min(len, pos + chunkLen);
+          if (chunkId !== 'MTrk') {
+            pos = trackEnd;
+            continue;
+          }
+
+          let tick = 0;
+          let runningStatus = 0;
+          const activeNoteMap = new Map(); // key: ch*128+pitch -> array of {startTick, vel}
+
+          while (pos < trackEnd) {
+            tick += readVarLen();
+            if (pos >= trackEnd) break;
+            let status = view.getUint8(pos);
+            if (status < 0x80) {
+              status = runningStatus;
+            } else {
+              pos++;
+              if (status < 0xf0) runningStatus = status;
+            }
+
+            if (status === 0xff) {
+              if (pos >= trackEnd) break;
+              const metaType = view.getUint8(pos++);
+              const metaLen = readVarLen();
+              const metaEnd = Math.min(trackEnd, pos + metaLen);
+              if (metaType === 0x51 && metaLen >= 3 && pos + 3 <= trackEnd) {
+                const tempoUs = (view.getUint8(pos) << 16) | (view.getUint8(pos + 1) << 8) | view.getUint8(pos + 2);
+                if (tempoUs > 0) tempoEvents.push({ tick, tempoUs });
+              } else if (metaType === 0x58 && metaLen >= 2 && pos + 2 <= trackEnd) {
+                const num = view.getUint8(pos) || 4;
+                const den = Math.pow(2, view.getUint8(pos + 1));
+                timeSigEvents.push({ tick, num, den });
+              }
+              pos = metaEnd;
+            } else if (status === 0xf0 || status === 0xf7) {
+              const sysexLen = readVarLen();
+              pos = Math.min(trackEnd, pos + sysexLen);
+            } else {
+              const type = status & 0xf0;
+              const ch = status & 0x0f;
+              if (type === 0x90 && pos + 2 <= trackEnd) {
+                const pitch = view.getUint8(pos++);
+                const vel = view.getUint8(pos++);
+                const key = ch * 128 + pitch;
+                if (vel > 0) {
+                  if (!activeNoteMap.has(key)) activeNoteMap.set(key, []);
+                  activeNoteMap.get(key).push({ startTick: tick, vel });
+                } else {
+                  const arr = activeNoteMap.get(key);
+                  if (arr && arr.length > 0) {
+                    const n = arr.shift();
+                    rawNotes.push({ channel: ch, pitch, vel: n.vel, startTick: n.startTick, endTick: Math.max(tick, n.startTick + 1) });
+                  }
+                }
+              } else if (type === 0x80 && pos + 2 <= trackEnd) {
+                const pitch = view.getUint8(pos++);
+                pos++; // release vel
+                const key = ch * 128 + pitch;
+                const arr = activeNoteMap.get(key);
+                if (arr && arr.length > 0) {
+                  const n = arr.shift();
+                  rawNotes.push({ channel: ch, pitch, vel: n.vel, startTick: n.startTick, endTick: Math.max(tick, n.startTick + 1) });
+                }
+              } else if (type === 0xc0 && pos + 1 <= trackEnd) {
+                const prog = view.getUint8(pos++);
+                if (!channelPrograms.has(ch)) channelPrograms.set(ch, prog);
+              } else if (type === 0xd0) {
+                pos = Math.min(trackEnd, pos + 1);
+              } else if (type === 0xa0 || type === 0xb0 || type === 0xe0) {
+                pos = Math.min(trackEnd, pos + 2);
+              } else {
+                pos = trackEnd;
+              }
+            }
+          }
+
+          // 关闭未结束的音符
+          activeNoteMap.forEach((arr, key) => {
+            const ch = Math.floor(key / 128);
+            const pitch = key % 128;
+            arr.forEach((n) => {
+              rawNotes.push({ channel: ch, pitch, vel: n.vel, startTick: n.startTick, endTick: Math.max(tick, n.startTick + ppq / 2) });
+            });
+          });
+          pos = trackEnd;
+        }
+
+        // 构建 TempoMap（含积分节拍相位 beat）
+        tempoEvents.sort((a, b) => a.tick - b.tick);
+        const tempoMap = [];
+        let curTime = 0, curBeat = 0, prevTick = 0, prevTempo = 500000;
+        for (let i = 0; i < tempoEvents.length; i++) {
+          const ev = tempoEvents[i];
+          const dtick = ev.tick - prevTick;
+          curTime += (dtick / ppq) * (prevTempo / 1e6);
+          curBeat += dtick / ppq;
+          if (tempoMap.length > 0 && tempoMap[tempoMap.length - 1].tick === ev.tick) {
+            tempoMap[tempoMap.length - 1] = { tick: ev.tick, tempoUs: ev.tempoUs, bpm: 60e6 / ev.tempoUs, time: curTime, beat: curBeat };
+          } else {
+            tempoMap.push({ tick: ev.tick, tempoUs: ev.tempoUs, bpm: 60e6 / ev.tempoUs, time: curTime, beat: curBeat });
+          }
+          prevTick = ev.tick;
+          prevTempo = ev.tempoUs;
+        }
+
+        const tickToSec = (tk) => {
+          let seg = tempoMap[0];
+          for (let i = 1; i < tempoMap.length; i++) {
+            if (tempoMap[i].tick <= tk) seg = tempoMap[i];
+            else break;
+          }
+          return seg.time + ((tk - seg.tick) / ppq) * (seg.tempoUs / 1e6);
+        };
+
+        timeSigEvents.sort((a, b) => a.tick - b.tick);
+        const timeSigMap = timeSigEvents.map((ts) => ({
+          tick: ts.tick, num: ts.num, den: ts.den, time: tickToSec(ts.tick)
+        }));
+
+        const notes = rawNotes.map((n) => {
+          const start = tickToSec(n.startTick);
+          const end = Math.max(start + 0.04, tickToSec(n.endTick));
+          return { channel: n.channel, pitch: n.pitch, vel: n.vel, start, end };
+        }).sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+
+        return { fileName, notes, tempoMap, timeSigMap, channelPrograms };
+      }
+
+      // 构建两首内置多通道示例曲目（含丰富三和弦/七和弦/延伸和弦）
+      function createDemoMidi(demoId) {
+        const bpm = demoId === 1 ? 108 : 132;
+        const beatSec = 60 / bpm;
+        const notes = [];
+        const channelPrograms = new Map();
+
+        if (demoId === 1) {
+          // 示例 1：巴洛克和声进行 (4/4) - 3通道
+          channelPrograms.set(0, 0);  // 大钢琴旋律
+          channelPrograms.set(1, 48); // 弦乐和声
+          channelPrograms.set(2, 42); // 大提琴低音
+          const prog = [
+            { bass: 48, chord: [60, 64, 67, 71], mel: [76, 79, 76, 74] }, // Cmaj7
+            { bass: 45, chord: [57, 60, 64, 67], mel: [72, 76, 79, 76] }, // Am7
+            { bass: 50, chord: [62, 65, 69, 72], mel: [77, 76, 74, 72] }, // Dm7
+            { bass: 43, chord: [59, 62, 65, 67], mel: [71, 74, 79, 74] }, // G7
+            { bass: 40, chord: [55, 59, 62, 67], mel: [76, 74, 71, 67] }, // Em7
+            { bass: 45, chord: [57, 61, 64, 67], mel: [73, 76, 79, 81] }, // A7
+            { bass: 50, chord: [62, 65, 69, 74], mel: [77, 74, 72, 69] }, // Dm
+            { bass: 43, chord: [55, 59, 62, 65, 69], mel: [74, 72, 71, 67] } // G9
+          ];
+          prog.forEach((bar, bi) => {
+            const t0 = bi * 4 * beatSec + 0.4;
+            notes.push({ channel: 2, pitch: bar.bass, vel: 92, start: t0, end: t0 + 3.8 * beatSec });
+            bar.chord.forEach((p) => {
+              notes.push({ channel: 1, pitch: p, vel: 72, start: t0, end: t0 + 3.6 * beatSec });
+            });
+            bar.mel.forEach((p, mi) => {
+              const mt = t0 + mi * beatSec;
+              notes.push({ channel: 0, pitch: p, vel: 98, start: mt, end: mt + 0.85 * beatSec });
+            });
+          });
+          return {
+            fileName: '示例 1 · 巴洛克和声进行.mid',
+            notes,
+            tempoMap: [{ tick: 0, tempoUs: Math.round(60e6 / bpm), bpm, time: 0, beat: 0 }],
+            timeSigMap: [{ tick: 0, num: 4, den: 4, time: 0 }],
+            channelPrograms
+          };
+        } else {
+          // 示例 2：爵士圆舞曲 (3/4) - 3通道
+          channelPrograms.set(0, 4);  // 电钢琴
+          channelPrograms.set(1, 11); // 颤音琴
+          channelPrograms.set(2, 32); // 原声贝斯
+          const bars = [
+            { bass: 41, chord: [60, 64, 65, 69], arp: [72, 76, 81] }, // Fmaj7
+            { bass: 40, chord: [59, 62, 64, 67], arp: [71, 74, 79] }, // Em7
+            { bass: 45, chord: [57, 60, 64, 67], arp: [72, 76, 79] }, // Am7
+            { bass: 50, chord: [60, 65, 69, 72], arp: [74, 77, 81] }, // Dm7
+            { bass: 43, chord: [59, 62, 65, 69], arp: [71, 74, 77] }, // G9
+            { bass: 48, chord: [60, 64, 67, 71], arp: [76, 79, 83] }  // Cmaj7
+          ];
+          bars.forEach((bar, bi) => {
+            const t0 = bi * 3 * beatSec + 0.4;
+            notes.push({ channel: 2, pitch: bar.bass, vel: 95, start: t0, end: t0 + 2.8 * beatSec });
+            bar.chord.forEach((p) => {
+              notes.push({ channel: 0, pitch: p, vel: 76, start: t0 + 0.1 * beatSec, end: t0 + 2.5 * beatSec });
+            });
+            bar.arp.forEach((p, ai) => {
+              const at = t0 + ai * beatSec;
+              notes.push({ channel: 1, pitch: p, vel: 90, start: at, end: at + 0.9 * beatSec });
+            });
+          });
+          return {
+            fileName: '示例 2 · 爵士圆舞曲.mid',
+            notes,
+            tempoMap: [{ tick: 0, tempoUs: Math.round(60e6 / bpm), bpm, time: 0, beat: 0 }],
+            timeSigMap: [{ tick: 0, num: 3, den: 4, time: 0 }],
+            channelPrograms
+          };
+        }
+      }
+
+      /* =======================================================================
+         5. 扩展和弦识别引擎（严格 >= 3 音必识别，0-2 音隐藏）+ 离线数学字体渲染
+         ======================================================================= */
+      // 结构化 token：{ root, rootAcc, quality, sup, sub, slashRoot, slashAcc }
+      const ROOT_NAMES = [
+        ['C', ''], ['C', '♯'], ['D', ''], ['E', '♭'], ['E', ''], ['F', ''],
+        ['F', '♯'], ['G', ''], ['A', '♭'], ['A', ''], ['B', '♭'], ['B', '']
+      ];
+
+      const CHORD_TEMPLATES = [
+        // 三和弦
+        { ivs: [0, 4, 7], q: '', sup: '', w: 12 },
+        { ivs: [0, 3, 7], q: 'm', sup: '', w: 12 },
+        { ivs: [0, 3, 6], q: '', sup: '°', w: 10 },
+        { ivs: [0, 4, 8], q: '', sup: '+', w: 9 },
+        { ivs: [0, 2, 7], q: '', sup: 'sus2', w: 9 },
+        { ivs: [0, 5, 7], q: '', sup: 'sus4', w: 9 },
+        { ivs: [0, 4, 6], q: '', sup: '♭5', w: 8 },
+        // 六和弦 / 七和弦
+        { ivs: [0, 4, 7, 9], q: '', sup: '6', w: 10 },
+        { ivs: [0, 3, 7, 9], q: 'm', sup: '6', w: 10 },
+        { ivs: [0, 2, 4, 7, 9], q: '', sup: '6/9', w: 9 },
+        { ivs: [0, 2, 3, 7, 9], q: 'm', sup: '6/9', w: 9 },
+        { ivs: [0, 4, 7, 11], q: '', sup: 'maj7', w: 12 },
+        { ivs: [0, 4, 7, 10], q: '', sup: '7', w: 12 },
+        { ivs: [0, 3, 7, 10], q: 'm', sup: '7', w: 12 },
+        { ivs: [0, 3, 7, 11], q: 'm', sup: 'maj7', w: 10 },
+        { ivs: [0, 3, 6, 10], q: '', sup: 'ø7', w: 11 },
+        { ivs: [0, 3, 6, 9], q: '', sup: '°7', w: 11 },
+        { ivs: [0, 4, 8, 11], q: '', sup: '+maj7', w: 9 },
+        { ivs: [0, 4, 8, 10], q: '', sup: '+7', w: 9 },
+        { ivs: [0, 5, 7, 10], q: '', sup: '7sus4', w: 9 },
+        { ivs: [0, 2, 7, 10], q: '', sup: '7sus2', w: 9 },
+        // 延伸和弦 (9 / 11 / 13)
+        { ivs: [0, 2, 4, 7], q: '', sup: 'add9', w: 10 },
+        { ivs: [0, 2, 3, 7], q: 'm', sup: 'add9', w: 10 },
+        { ivs: [0, 4, 5, 7], q: '', sup: 'add11', w: 9 },
+        { ivs: [0, 3, 5, 7], q: 'm', sup: 'add11', w: 9 },
+        { ivs: [0, 2, 4, 7, 11], q: '', sup: 'maj9', w: 11 },
+        { ivs: [0, 2, 4, 7, 10], q: '', sup: '9', w: 11 },
+        { ivs: [0, 2, 3, 7, 10], q: 'm', sup: '9', w: 11 },
+        { ivs: [0, 2, 3, 7, 11], q: 'm', sup: 'maj9', w: 9 },
+        { ivs: [0, 2, 4, 5, 7, 10], q: '', sup: '11', w: 9 },
+        { ivs: [0, 2, 3, 5, 7, 10], q: 'm', sup: '11', w: 10 },
+        { ivs: [0, 2, 4, 5, 7, 11], q: '', sup: 'maj11', w: 9 },
+        { ivs: [0, 4, 6, 7, 11], q: '', sup: 'maj7♯11', w: 10 },
+        { ivs: [0, 4, 6, 7, 10], q: '', sup: '7♯11', w: 10 },
+        { ivs: [0, 2, 4, 7, 9, 10], q: '', sup: '13', w: 10 },
+        { ivs: [0, 2, 3, 7, 9, 10], q: 'm', sup: '13', w: 10 },
+        { ivs: [0, 2, 4, 7, 9, 11], q: '', sup: 'maj13', w: 10 },
+        // 爵士变化音与四度叠置
+        { ivs: [0, 1, 4, 7, 10], q: '', sup: '7♭9', w: 10 },
+        { ivs: [0, 3, 4, 7, 10], q: '', sup: '7♯9', w: 10 },
+        { ivs: [0, 4, 6, 10], q: '', sup: '7♭5', w: 9 },
+        { ivs: [0, 4, 7, 8, 10], q: '', sup: '7♭13', w: 9 },
+        { ivs: [0, 1, 4, 8, 10], q: '', sup: '7♭9♯5', w: 9 },
+        { ivs: [0, 3, 4, 8, 10], q: '', sup: '7♯9♯5', w: 9 },
+        { ivs: [0, 1, 3, 4, 6, 8, 10], q: '', sup: '7alt', w: 9 },
+        { ivs: [0, 5, 10], q: '', sup: '4th', w: 7 },
+        { ivs: [0, 2, 5, 10], q: '', sup: '4th', w: 7 }
+      ];
+
+      const TENSION_STR = {
+        1: '♭9', 2: '9', 3: '♯9', 4: '3', 5: '11',
+        6: '♯11', 7: '5', 8: '♭13', 9: '13', 10: '7', 11: 'maj7'
+      };
+
+      function recognizeChordStruct(activeNotes) {
+        // 严格规则：0–2 个同时演奏音符 -> 返回 null（不显示）
+        if (!activeNotes || activeNotes.length < 3) return null;
+
+        let bassPitch = 127;
+        const pcSet = new Set();
+        for (let i = 0; i < activeNotes.length; i++) {
+          const p = activeNotes[i].pitch;
+          if (p < bassPitch) bassPitch = p;
+          pcSet.add(((p % 12) + 12) % 12);
+        }
+        const bassPc = ((bassPitch % 12) + 12) % 12;
+        const pcs = Array.from(pcSet);
+
+        // 1. 八度叠置（>=3音但归并后仅1音级）
+        if (pcs.length === 1) {
+          const [r, a] = ROOT_NAMES[bassPc];
+          return { root: r, rootAcc: a, q: '', sup: '(8)', slashRoot: '', slashAcc: '' };
+        }
+
+        // 2. 双音级叠置（如强力和弦 C3+G3+C4）
+        if (pcs.length === 2) {
+          const otherPc = pcs[0] === bassPc ? pcs[1] : pcs[0];
+          const iv = (otherPc - bassPc + 12) % 12;
+          const [br, ba] = ROOT_NAMES[bassPc];
+          if (iv === 7) return { root: br, rootAcc: ba, q: '', sup: '5', slashRoot: '', slashAcc: '' };
+          if (iv === 5) {
+            const [or, oa] = ROOT_NAMES[otherPc];
+            return { root: or, rootAcc: oa, q: '', sup: '5', slashRoot: br, slashAcc: ba };
+          }
+          if (iv === 4) return { root: br, rootAcc: ba, q: '', sup: '(no5)', slashRoot: '', slashAcc: '' };
+          if (iv === 3) return { root: br, rootAcc: ba, q: 'm', sup: '(no5)', slashRoot: '', slashAcc: '' };
+          return { root: br, rootAcc: ba, q: '', sup: `(${TENSION_STR[iv] || iv})`, slashRoot: '', slashAcc: '' };
+        }
+
+        // 3. 精确模板匹配
+        let best = null;
+        for (const rootPc of pcs) {
+          const relSet = new Set(pcs.map((pc) => (pc - rootPc + 12) % 12));
+          for (const tpl of CHORD_TEMPLATES) {
+            if (tpl.ivs.length !== relSet.size) continue;
+            let ok = true;
+            for (const iv of tpl.ivs) {
+              if (!relSet.has(iv)) { ok = false; break; }
+            }
+            if (ok) {
+              const isRootBass = rootPc === bassPc;
+              const score = tpl.w + (isRootBass ? 5 : 0);
+              if (!best || score > best.score) {
+                best = { rootPc, q: tpl.q, sup: tpl.sup, isRootBass, score };
+              }
+            }
+          }
+        }
+        if (best) {
+          const [r, a] = ROOT_NAMES[best.rootPc];
+          const [sr, sa] = best.isRootBass ? ['', ''] : ROOT_NAMES[bassPc];
+          return { root: r, rootAcc: a, q: best.q, sup: best.sup, slashRoot: sr, slashAcc: sa };
+        }
+
+        // 4. 智能兜底：主干和弦 + 张力音
+        const skeletons = [
+          { ivs: [0, 4, 7, 11], q: '', sup: 'maj7' },
+          { ivs: [0, 4, 7, 10], q: '', sup: '7' },
+          { ivs: [0, 3, 7, 10], q: 'm', sup: '7' },
+          { ivs: [0, 4, 7], q: '', sup: '' },
+          { ivs: [0, 3, 7], q: 'm', sup: '' },
+          { ivs: [0, 3, 6], q: '', sup: '°' },
+          { ivs: [0, 5, 7], q: '', sup: 'sus4' },
+          { ivs: [0, 2, 7], q: '', sup: 'sus2' }
+        ];
+        let fb = null;
+        for (const rootPc of pcs) {
+          const relSet = new Set(pcs.map((pc) => (pc - rootPc + 12) % 12));
+          for (const sk of skeletons) {
+            let ok = true;
+            for (const iv of sk.ivs) { if (!relSet.has(iv)) { ok = false; break; } }
+            if (!ok) continue;
+            const extras = Array.from(relSet).filter((iv) => !sk.ivs.includes(iv)).sort((a, b) => a - b);
+            const score = sk.ivs.length * 4 - extras.length * 2 + (rootPc === bassPc ? 5 : 0);
+            if (!fb || score > fb.score) fb = { rootPc, q: sk.q, sup: sk.sup, extras, score };
+          }
+        }
+        if (fb) {
+          const [r, a] = ROOT_NAMES[fb.rootPc];
+          const [sr, sa] = fb.rootPc === bassPc ? ['', ''] : ROOT_NAMES[bassPc];
+          const ext = fb.extras.slice(0, 2).map((iv) => TENSION_STR[iv] || iv).join(',');
+          const sup = `${fb.sup}${ext ? `(add${ext})` : ''}`;
+          return { root: r, rootAcc: a, q: fb.q, sup, slashRoot: sr, slashAcc: sa };
+        }
+
+        // 5. 终极兜底：以最低音为根音列出音程
+        const [br, ba] = ROOT_NAMES[bassPc];
+        const rel = pcs.map((pc) => (pc - bassPc + 12) % 12).filter((iv) => iv !== 0).sort((a, b) => a - b);
+        const relStr = rel.slice(0, 3).map((iv) => TENSION_STR[iv] || iv).join(',');
+        return { root: br, rootAcc: ba, q: '', sup: `(${relStr})`, slashRoot: '', slashAcc: '' };
+      }
+
+      // 离屏数学字体渲染和弦（右对齐绘制在 (rightX, baseY)）
+      function drawMathChord(ctx, chord, rightX, baseY, scale) {
+        if (!chord) return;
+        const mainSize = Math.round(34 * scale);
+        const supSize = Math.round(19 * scale);
+        const fontMath = '"STIX Two Text", "Cambria Math", "Times New Roman", Georgia, serif';
+
+        const parts = [];
+        // 根音（数学斜体）
+        parts.push({ text: chord.root, font: `italic 600 ${mainSize}px ${fontMath}`, dy: 0 });
+        // 根音升降号（上标正体）
+        if (chord.rootAcc) {
+          parts.push({ text: chord.rootAcc, font: `600 ${supSize}px ${fontMath}`, dy: -mainSize * 0.34 });
+        }
+        // 小调 m（数学斜体）
+        if (chord.q) {
+          parts.push({ text: chord.q, font: `italic 600 ${Math.round(mainSize * 0.82)}px ${fontMath}`, dy: 0 });
+        }
+        // 上标扩展（正体数学数字/符号）
+        if (chord.sup) {
+          parts.push({ text: chord.sup, font: `600 ${supSize}px ${fontMath}`, dy: -mainSize * 0.36 });
+        }
+        // 转位斜杠低音
+        if (chord.slashRoot) {
+          parts.push({ text: '/', font: `400 ${Math.round(mainSize * 0.92)}px ${fontMath}`, dy: mainSize * 0.04 });
+          parts.push({ text: chord.slashRoot, font: `italic 600 ${Math.round(mainSize * 0.88)}px ${fontMath}`, dy: mainSize * 0.04 });
+          if (chord.slashAcc) {
+            parts.push({ text: chord.slashAcc, font: `600 ${Math.round(supSize * 0.9)}px ${fontMath}`, dy: -mainSize * 0.24 });
+          }
+        }
+
+        // 先测总宽实现精确右对齐
+        let totalW = 0;
+        const widths = parts.map((p) => {
+          ctx.font = p.font;
+          const w = ctx.measureText(p.text).width;
+          totalW += w;
+          return w;
+        });
+
+        let curX = rightX - totalW;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        for (let i = 0; i < parts.length; i++) {
+          ctx.font = parts[i].font;
+          ctx.fillText(parts[i].text, curX, baseY + parts[i].dy);
+          curX += widths[i];
+        }
+      }
+
+      /* =======================================================================
+         6. Web Audio 合成器 + 外部音频同步引擎
+         ======================================================================= */
+      let audioCtx = null;
+      let masterGain = null;
+      let mediaStreamDest = null;
+      let activeExtSource = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.72;
+          masterGain.connect(audioCtx.destination);
+          if (audioCtx.createMediaStreamDestination) {
+            mediaStreamDest = audioCtx.createMediaStreamDestination();
+            masterGain.connect(mediaStreamDest);
+          }
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function stopExternalAudio() {
+        if (activeExtSource) {
+          try { activeExtSource.stop(); } catch (_) {}
+          try { activeExtSource.disconnect(); } catch (_) {}
+          activeExtSource = null;
+        }
+      }
+
+      function startExternalAudioAt(sec) {
+        stopExternalAudio();
+        if (!state.extAudioBuffer || !audioCtx) return;
+        const offset = sec + state.extAudioOffsetMs / 1000;
+        const src = audioCtx.createBufferSource();
+        src.buffer = state.extAudioBuffer;
+        src.connect(masterGain);
+        if (offset >= 0 && offset < state.extAudioBuffer.duration) {
+          src.start(audioCtx.currentTime, offset);
+          activeExtSource = src;
+        } else if (offset < 0) {
+          src.start(audioCtx.currentTime + Math.abs(offset), 0);
+          activeExtSource = src;
+        }
+      }
+
+      function playSynthNote(pitch, vel, durSec) {
+        if (!audioCtx || !masterGain || state.extAudioBuffer) return;
+        const now = audioCtx.currentTime;
+        const freq = 440 * Math.pow(2, (pitch - 69) / 12);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = pitch < 48 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        const peak = Math.min(0.22, (vel / 127) * 0.16);
+        const d = Math.max(0.06, Math.min(durSec, 3.0));
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(peak * 0.45, now + Math.min(0.25, d * 0.6));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + d + 0.08);
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + d + 0.1);
+      }
+
+      /* =======================================================================
+         7. 1-Bit 像素化渲染引擎
+         ======================================================================= */
+      const vizCanvas = document.getElementById('vizCanvas');
+      const vizCtx = vizCanvas.getContext('2d', { alpha: false });
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+      function getLogicalResolution() {
+        const factor = 1 + state.pixelNorm * (MAX_PIXEL_SCALE - 1);
+        const w = Math.max(572, Math.round(VIRTUAL_W / factor));
+        const h = Math.max(322, Math.round(VIRTUAL_H / factor));
+        return { w, h, scaleX: w / VIRTUAL_W, scaleY: h / VIRTUAL_H };
+      }
+
+      function getTempoAndBeatAt(sec) {
+        let seg = state.tempoMap[0] || { bpm: 120, time: 0, beat: 0 };
+        for (let i = 1; i < state.tempoMap.length; i++) {
+          if (state.tempoMap[i].time <= sec) seg = state.tempoMap[i];
+          else break;
+        }
+        const beat = seg.beat + ((sec - seg.time) * seg.bpm) / 60;
+        return { bpm: Math.round(seg.bpm), beat };
+      }
+
+      function getTimeSigAt(sec) {
+        let sig = state.timeSigMap[0] || { num: 4, den: 4, time: 0 };
+        for (let i = 1; i < state.timeSigMap.length; i++) {
+          if (state.timeSigMap[i].time <= sec) sig = state.timeSigMap[i];
+          else break;
+        }
+        return `${sig.num}/${sig.den}`;
+      }
+
+      function getOrderedVisibleChannels() {
+        return state.channels.filter((c) => state.selectedChannels.has(c.uid));
+      }
+
+      function renderFrame(sec) {
+        const { w, h, scaleX, scaleY } = getLogicalResolution();
+        if (offCanvas.width !== w || offCanvas.height !== h) {
+          offCanvas.width = w;
+          offCanvas.height = h;
+        }
+
+        // 先在黑底白字上绘制，随后严格 1-bit 二值化映射为纯 B / 纯 C
+        offCtx.fillStyle = '#000000';
+        offCtx.fillRect(0, 0, w, h);
+
+        const T = Math.max(1, Math.round(state.lineThickness * scaleX));
+        const lineX = Math.round(LINE_MARGIN * scaleX);
+        const topY = Math.round(LINE_MARGIN * scaleY);
+        const botY = Math.round((VIRTUAL_H - LINE_MARGIN) * scaleY);
+        const spanY = botY - topY;
+
+        const visibleChs = getOrderedVisibleChannels();
+        const visibleSet = new Set(visibleChs.map((c) => c.uid));
+        const laneMap = new Map();
+
+        offCtx.strokeStyle = '#FFFFFF';
+        offCtx.fillStyle = '#FFFFFF';
+        offCtx.lineWidth = T;
+
+        // 1. 绘制左侧竖线（默认分轨虚线相连 / α 模式单条实线）
+        if (!state.alphaMode && visibleChs.length > 1) {
+          const n = visibleChs.length;
+          const gap = Math.max(T * 3, Math.round(18 * scaleY));
+          const laneH = Math.max(T * 4, (spanY - gap * (n - 1)) / n);
+          for (let i = 0; i < n; i++) {
+            const y0 = topY + i * (laneH + gap);
+            const y1 = y0 + laneH;
+            laneMap.set(visibleChs[i].uid, { y0, y1, minP: visibleChs[i].minPitch, maxP: visibleChs[i].maxPitch });
+            // 实线轨道段
+            offCtx.fillRect(Math.round(lineX - T / 2), Math.round(y0), T, Math.round(laneH));
+            // 相邻轨道间虚线连接
+            if (i < n - 1) {
+              const dashStep = Math.max(2, T * 2);
+              for (let dy = y1 + T; dy < y1 + gap - T; dy += dashStep) {
+                offCtx.fillRect(Math.round(lineX - T / 2), Math.round(dy), T, Math.min(T, Math.round(y1 + gap - dy)));
+              }
+            }
+          }
+        } else {
+          offCtx.fillRect(Math.round(lineX - T / 2), topY, T, spanY);
+          visibleChs.forEach((c) => {
+            laneMap.set(c.uid, { y0: topY, y1: botY, minP: 21, maxP: 108 });
+          });
+        }
+
+        // 计算音高映射 Y 坐标
+        const pitchToY = (uid, pitch) => {
+          const lane = laneMap.get(uid);
+          if (!lane) return topY + spanY * 0.5;
+          const pad = Math.min((lane.y1 - lane.y0) * 0.12, T * 2);
+          const lo = Math.max(0, lane.minP - 2);
+          const hi = Math.min(127, Math.max(lo + 12, lane.maxP + 2));
+          const ratio = Math.max(0, Math.min(1, (pitch - lo) / (hi - lo)));
+          return (lane.y1 - pad) - ratio * (lane.y1 - lane.y0 - pad * 2);
+        };
+
+        // 2. 绘制钢琴窗音符流（严格裁剪在竖线右侧 x >= lineX）
+        const speedPx = state.flowSpeed * scaleX;
+        const maxLookAhead = (w - lineX) / speedPx + 0.1;
+        const activeChordNotes = [];
+        const collisionCircles = [];
+
+        offCtx.save();
+        offCtx.beginPath();
+        offCtx.rect(lineX, 0, w - lineX, h);
+        offCtx.clip();
+
+        for (let i = 0; i < state.notes.length; i++) {
+          const n = state.notes[i];
+          if (!visibleSet.has(n.uid)) continue;
+          if (n.start > sec + maxLookAhead) break;
+          if (n.end + SHRINK_SEC < sec) continue;
+
+          const ny = pitchToY(n.uid, n.pitch);
+
+          // 正在发声的音符（35ms 防抖尾音过滤）用于和弦识别
+          if (sec >= n.start && sec <= n.end + 0.035) {
+            activeChordNotes.push(n);
+          }
+
+          // 音符条绘制（仅在竖线右侧）
+          if (n.end >= sec) {
+            const xLeft = lineX + (n.start - sec) * speedPx;
+            const xRight = lineX + (n.end - sec) * speedPx;
+            const drawX = Math.max(lineX, xLeft);
+            const drawW = Math.max(T, xRight - drawX);
+            if (drawX < w && xRight > lineX) {
+              offCtx.fillRect(Math.round(drawX), Math.round(ny - T / 2), Math.round(drawW), T);
+            }
+          }
+
+          // 碰撞空心圆动画（接触平滑变大，结束平滑变小）
+          if (sec >= n.start && sec <= n.end + SHRINK_SEC) {
+            let rFactor = 1;
+            if (sec - n.start < GROW_SEC) {
+              const t = (sec - n.start) / GROW_SEC;
+              rFactor = 1 - Math.pow(1 - t, 3);
+            } else if (sec > n.end) {
+              const t = (sec - n.end) / SHRINK_SEC;
+              rFactor = Math.max(0, 1 - t * t);
+            }
+            if (rFactor > 0.02) {
+              collisionCircles.push({ y: ny, r: T * 1.45 * rFactor });
+            }
+          }
+        }
+        offCtx.restore();
+
+        // 绘制碰撞空心圆（实心黑底覆盖竖线 + 白色描边）
+        for (let i = 0; i < collisionCircles.length; i++) {
+          const c = collisionCircles[i];
+          offCtx.beginPath();
+          offCtx.arc(lineX, c.y, c.r, 0, Math.PI * 2);
+          offCtx.fillStyle = '#000000';
+          offCtx.fill();
+          offCtx.lineWidth = T;
+          offCtx.strokeStyle = '#FFFFFF';
+          offCtx.stroke();
+        }
+
+        // 3. 绘制节拍摆锤（铅垂初始相位：angle = maxAngle * tanh(k * sin(pi * beat)) / tanh(k)）
+        const { bpm, beat } = getTempoAndBeatAt(sec);
+        if (state.pendulumEnabled) {
+          const px = state.pendulumPivot.x * scaleX;
+          const py = state.pendulumPivot.y * scaleY;
+          const rodLen = 96 * scaleY;
+          const maxAngle = 0.56; // ~32度
+          const k = state.pendulumSwingSpeed;
+          const s = Math.sin(Math.PI * beat);
+          const shaped = Math.tanh(k * s) / Math.tanh(k);
+          const angle = maxAngle * shaped;
+          const bx = px + Math.sin(angle) * rodLen;
+          const by = py + Math.cos(angle) * rodLen;
+
+          // 摆线
+          offCtx.beginPath();
+          offCtx.moveTo(px, py);
+          offCtx.lineTo(bx, by);
+          offCtx.lineWidth = T;
+          offCtx.strokeStyle = '#FFFFFF';
+          offCtx.stroke();
+
+          // 空心圆摆锤
+          offCtx.beginPath();
+          offCtx.arc(bx, by, T * 1.45, 0, Math.PI * 2);
+          offCtx.fillStyle = '#000000';
+          offCtx.fill();
+          offCtx.lineWidth = T;
+          offCtx.strokeStyle = '#FFFFFF';
+          offCtx.stroke();
+
+          // 较小实心圆摆心
+          offCtx.beginPath();
+          offCtx.arc(px, py, Math.max(2, T * 0.9), 0, Math.PI * 2);
+          offCtx.fillStyle = '#FFFFFF';
+          offCtx.fill();
+        }
+
+        // 4. 右下角 HUD：拍号 + BPM + 和弦（严格 >= 3 音显示，0-2 音隐藏）
+        const hudRightX = w - Math.round(44 * scaleX);
+        const hudBottomY = h - Math.round(34 * scaleY);
+        const metaSize = Math.round(20 * scaleY);
+        const fontMath = '"STIX Two Text", "Cambria Math", "Times New Roman", Georgia, serif';
+
+        offCtx.fillStyle = '#FFFFFF';
+        offCtx.textAlign = 'right';
+        offCtx.textBaseline = 'alphabetic';
+        const timeSig = getTimeSigAt(sec);
+
+        // 先绘 "BPM" (斜体) 再绘数字与拍号 (正体)
+        offCtx.font = `italic 600 ${metaSize}px ${fontMath}`;
+        const bpmLabelW = offCtx.measureText('BPM').width;
+        offCtx.fillText('BPM', hudRightX, hudBottomY);
+
+        offCtx.font = `600 ${metaSize}px ${fontMath}`;
+        offCtx.fillText(`${timeSig}  ·  ${bpm} `, hudRightX - bpmLabelW - 2, hudBottomY);
+
+        // 和弦识别与渲染
+        const chordStruct = recognizeChordStruct(activeChordNotes);
+        if (chordStruct) {
+          drawMathChord(offCtx, chordStruct, hudRightX, hudBottomY - Math.round(34 * scaleY), scaleY);
+        }
+
+        // 5. 严格 1-Bit 二值化映射（仅输出纯 B 与纯 C，彻底消除抗锯齿灰边）
+        const img = offCtx.getImageData(0, 0, w, h);
+        const d = img.data;
+        const [br, bg, bb] = state.bgRgb;
+        const [fr, fg, fb] = state.fgRgb;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] >= 120) {
+            d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
+          } else {
+            d[i] = br; d[i + 1] = bg; d[i + 2] = bb; d[i + 3] = 255;
+          }
+        }
+        offCtx.putImageData(img, 0, 0);
+
+        // 6. 最近邻硬核缩放至 1280x720 显示与导出画布
+        vizCtx.imageSmoothingEnabled = false;
+        vizCtx.drawImage(offCanvas, 0, 0, VIRTUAL_W, VIRTUAL_H);
+      }
+
+      /* =======================================================================
+         8. 播放循环与音频调度
+         ======================================================================= */
+      let rafId = null;
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function updateTimeUI() {
+        document.getElementById('timeReadout').textContent = `${formatTime(state.currentTime)} / ${formatTime(state.duration)}`;
+        const slider = document.getElementById('seekSlider');
+        slider.value = state.duration > 0 ? Math.round((state.currentTime / state.duration) * 1000) : 0;
+      }
+
+      function scheduleMidiNotes(fromSec, toSec) {
+        if (state.extAudioBuffer) return;
+        for (let i = 0; i < state.notes.length; i++) {
+          const n = state.notes[i];
+          if (n.start > toSec) break;
+          if (n.start > fromSec && n.start <= toSec) {
+            if (!state.audioSyncFilter || state.selectedChannels.has(n.uid)) {
+              playSynthNote(n.pitch, n.vel, n.end - n.start);
+            }
+          }
+        }
+      }
+
+      function animationTick() {
+        if (!state.isPlaying) return;
+        const elapsed = (performance.now() - state.playStartPerf) / 1000;
+        const nextTime = state.playOffsetSec + elapsed;
+        scheduleMidiNotes(state.lastScheduledTime, nextTime);
+        state.lastScheduledTime = nextTime;
+        state.currentTime = nextTime;
+
+        if (state.currentTime >= state.duration) {
+          state.currentTime = state.duration;
+          renderFrame(state.currentTime);
+          updateTimeUI();
+          pausePlayback();
+          if (state.isExporting) stopVideoExport();
+          return;
+        }
+
+        renderFrame(state.currentTime);
+        updateTimeUI();
+        rafId = requestAnimationFrame(animationTick);
+      }
+
+      function startPlayback(fromSec) {
+        if (state.duration <= 0) return;
+        ensureAudio();
+        const startT = typeof fromSec === 'number' ? fromSec : (state.currentTime >= state.duration ? 0 : state.currentTime);
+        state.currentTime = startT;
+        state.playOffsetSec = startT;
+        state.playStartPerf = performance.now();
+        state.lastScheduledTime = startT - 0.001;
+        state.isPlaying = true;
+        document.getElementById('playPauseBtn').textContent = '暂停';
+        document.getElementById('playPauseBtn').classList.add('active');
+        if (state.extAudioBuffer) startExternalAudioAt(startT);
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(animationTick);
+      }
+
+      function pausePlayback() {
+        state.isPlaying = false;
+        cancelAnimationFrame(rafId);
+        stopExternalAudio();
+        document.getElementById('playPauseBtn').textContent = '播放';
+        document.getElementById('playPauseBtn').classList.remove('active');
+      }
+
+      function stopPlayback() {
+        pausePlayback();
+        state.currentTime = 0;
+        renderFrame(0);
+        updateTimeUI();
+      }
+
+      /* =======================================================================
+         9. 多格式视频导出（MP4 原生 / WebCodecs mp4-muxer 按需加载 / WebM / MKV）
+         ======================================================================= */
+      const EXPORT_FORMATS = [
+        { id: 'mp4', label: 'MP4 (H.264)', ext: 'mp4', mimes: ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4'], webCodecs: true },
+        { id: 'webm-vp9', label: 'WebM (VP9)', ext: 'webm', mimes: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9'] },
+        { id: 'webm-vp8', label: 'WebM (VP8)', ext: 'webm', mimes: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8'] },
+        { id: 'mkv', label: 'MKV (Matroska)', ext: 'mkv', mimes: ['video/x-matroska;codecs=avc1,opus', 'video/x-matroska;codecs=vp9,opus', 'video/x-matroska'] }
+      ];
+
+      let activeRecorder = null;
+      let activeWebCodecs = null;
+
+      function detectFormat(def) {
+        if (typeof MediaRecorder !== 'undefined') {
+          for (const m of def.mimes) {
+            if (MediaRecorder.isTypeSupported(m)) return { ok: true, mode: 'mr', mime: m, tag: '原生' };
+          }
+        }
+        if (def.webCodecs && typeof VideoEncoder !== 'undefined') {
+          return { ok: true, mode: 'wc', mime: 'video/mp4', tag: 'WebCodecs' };
+        }
+        return { ok: false, mode: 'none', mime: '', tag: '不支持' };
+      }
+
+      function initExportFormatSelect() {
+        const sel = document.getElementById('exportFormatSelect');
+        sel.innerHTML = '';
+        let firstOk = null;
+        EXPORT_FORMATS.forEach((def) => {
+          const cap = detectFormat(def);
+          const opt = document.createElement('option');
+          opt.value = def.id;
+          opt.textContent = `${def.label} · ${cap.tag}`;
+          opt.disabled = !cap.ok;
+          if (cap.ok && !firstOk) firstOk = def.id;
+          sel.appendChild(opt);
+        });
+        state.exportFormat = firstOk || 'webm-vp9';
+        sel.value = state.exportFormat;
+        sel.addEventListener('change', () => { state.exportFormat = sel.value; });
+      }
+
+      function downloadBlob(blob, ext) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `midi_bicolor_${Date.now()}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      function setExportUI(active, msg) {
+        state.isExporting = active;
+        const btn = document.getElementById('exportBtn');
+        btn.textContent = active ? '停止并保存' : '导出视频';
+        btn.classList.toggle('active', active);
+        document.getElementById('exportFormatSelect').disabled = active;
+        document.getElementById('exportStatusText').textContent = msg;
+      }
+
+      function loadMp4Muxer() {
+        if (window.Mp4Muxer) return Promise.resolve(window.Mp4Muxer);
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js';
+          s.onload = () => (window.Mp4Muxer ? resolve(window.Mp4Muxer) : reject(new Error('mp4-muxer 未就绪')));
+          s.onerror = () => reject(new Error('无法加载 mp4-muxer（离线或网络受限）'));
+          document.head.appendChild(s);
+        });
+      }
+
+      function stopVideoExport() {
+        if (!state.isExporting) return;
+        pausePlayback();
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          activeRecorder.stop();
+        } else if (activeWebCodecs) {
+          activeWebCodecs.finish();
+        }
+      }
+
+      function startMediaRecorderExport(mime, ext) {
+        const vStream = vizCanvas.captureStream(60);
+        const tracks = [...vStream.getVideoTracks()];
+        if (mediaStreamDest) tracks.push(...mediaStreamDest.stream.getAudioTracks());
+        const combined = new MediaStream(tracks);
+        const chunks = [];
+        try {
+          activeRecorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
+        } catch (err) {
+          setExportUI(false, `录制启动失败：${err.message}`);
+          return;
+        }
+        activeRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        activeRecorder.onstop = () => {
+          downloadBlob(new Blob(chunks, { type: mime }), ext);
+          activeRecorder = null;
+          setExportUI(false, `导出完成（.${ext}），已触发保存。`);
+        };
+        setExportUI(true, `正在实时录制 60FPS ${ext.toUpperCase()}（可随时点击停止并保存）...`);
+        activeRecorder.start(200);
+        startPlayback(0);
+      }
+
+      async function startWebCodecsMp4Export() {
+        try {
+          setExportUI(true, '正在按需加载 MP4 封装器 (WebCodecs)...');
+          const Mp4Muxer = await loadMp4Muxer();
+          const sampleRate = audioCtx.sampleRate || 48000;
+          const muxer = new Mp4Muxer.Muxer({
+            target: new Mp4Muxer.ArrayBufferTarget(),
+            video: { codec: 'avc', width: VIRTUAL_W, height: VIRTUAL_H },
+            audio: typeof AudioEncoder !== 'undefined' ? { codec: 'aac', numberOfChannels: 2, sampleRate } : undefined,
+            fastStart: 'in-memory'
+          });
+          const vEnc = new VideoEncoder({
+            output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+            error: () => {}
+          });
+          vEnc.configure({ codec: 'avc1.42001f', width: VIRTUAL_W, height: VIRTUAL_H, bitrate: 8_000_000, framerate: 60 });
+
+          let aEnc = null, scriptNode = null, aFrames = 0;
+          if (typeof AudioEncoder !== 'undefined') {
+            try {
+              aEnc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: () => {} });
+              aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate, bitrate: 192_000 });
+              scriptNode = audioCtx.createScriptProcessor(4096, 2, 2);
+              masterGain.connect(scriptNode);
+              scriptNode.connect(audioCtx.destination);
+              scriptNode.onaudioprocess = (ev) => {
+                if (!state.isExporting || !aEnc || aEnc.state !== 'configured') return;
+                const c0 = ev.inputBuffer.getChannelData(0), c1 = ev.inputBuffer.getChannelData(1);
+                const buf = new Float32Array(c0.length * 2);
+                buf.set(c0, 0); buf.set(c1, c0.length);
+                const ad = new AudioData({
+                  format: 'f32-planar', sampleRate, numberOfFrames: c0.length, numberOfChannels: 2,
+                  timestamp: Math.round((aFrames / sampleRate) * 1e6), data: buf
+                });
+                aFrames += c0.length;
+                aEnc.encode(ad);
+                ad.close();
+              };
+            } catch (_) { aEnc = null; }
+          }
+
+          let fIdx = 0, done = false;
+          const timer = setInterval(() => {
+            if (!state.isExporting || done || vEnc.state !== 'configured') return;
+            const vf = new VideoFrame(vizCanvas, { timestamp: Math.round((fIdx / 60) * 1e6) });
+            vEnc.encode(vf, { keyFrame: fIdx % 60 === 0 });
+            vf.close();
+            fIdx++;
+            document.getElementById('exportStatusText').textContent = `正在录制 MP4 (WebCodecs)：${formatTime(state.currentTime)} / ${formatTime(state.duration)}`;
+          }, 1000 / 60);
+
+          activeWebCodecs = {
+            finish: async () => {
+              if (done) return;
+              done = true;
+              clearInterval(timer);
+              if (scriptNode) { try { masterGain.disconnect(scriptNode); scriptNode.disconnect(); } catch (_) {} }
+              try { await vEnc.flush(); vEnc.close(); } catch (_) {}
+              if (aEnc) { try { await aEnc.flush(); aEnc.close(); } catch (_) {} }
+              muxer.finalize();
+              downloadBlob(new Blob([muxer.target.buffer], { type: 'video/mp4' }), 'mp4');
+              activeWebCodecs = null;
+              setExportUI(false, 'MP4 视频导出完成（WebCodecs H.264），已触发保存。');
+            }
+          };
+          startPlayback(0);
+        } catch (err) {
+          activeWebCodecs = null;
+          // 离线或不支持时自动平滑回退到 WebM
+          const fallbackDef = EXPORT_FORMATS.find((d) => d.id === 'webm-vp9') || EXPORT_FORMATS[1];
+          const fbCap = detectFormat(fallbackDef);
+          if (fbCap.ok) {
+            setExportUI(false, `MP4 不可用（${err.message}），已自动切换 WebM 录制...`);
+            startMediaRecorderExport(fbCap.mime, fbCap.ext);
+          } else {
+            setExportUI(false, `导出失败：${err.message}`);
+          }
+        }
+      }
+
+      function handleExportClick() {
+        if (state.isExporting) { stopVideoExport(); return; }
+        if (state.duration <= 0) return;
+        ensureAudio();
+        stopPlayback();
+        const def = EXPORT_FORMATS.find((d) => d.id === state.exportFormat) || EXPORT_FORMATS[0];
+        const cap = detectFormat(def);
+        if (!cap.ok) {
+          setExportUI(false, '当前浏览器不支持所选格式，请切换其他格式。');
+          return;
+        }
+        if (cap.mode === 'wc') startWebCodecsMp4Export();
+        else startMediaRecorderExport(cap.mime, def.ext);
+      }
+
+      /* =======================================================================
+         10. 多 MIDI 合并、通道排序与外部音频导入
+         ======================================================================= */
+      function rebuildMergedMidi() {
+        const mergedNotes = [];
+        const mergedChannels = [];
+        let maxDur = 0;
+
+        state.midiFiles.forEach((mf, fi) => {
+          const chStats = new Map();
+          mf.notes.forEach((n) => {
+            const uid = `${mf.id}_${n.channel}`;
+            mergedNotes.push({ ...n, uid });
+            if (n.end > maxDur) maxDur = n.end;
+            let st = chStats.get(uid);
+            if (!st) {
+              const prog = mf.channelPrograms.get(n.channel);
+              const instName = n.channel === 9 ? '打击乐鼓组' : (GM_INSTRUMENTS[prog] || '默认音色');
+              st = { uid, fileIndex: fi + 1, channel: n.channel, name: instName, noteCount: 0, minPitch: 127, maxPitch: 0 };
+              chStats.set(uid, st);
+            }
+            st.noteCount++;
+            if (n.pitch < st.minPitch) st.minPitch = n.pitch;
+            if (n.pitch > st.maxPitch) st.maxPitch = n.pitch;
+          });
+          Array.from(chStats.values()).sort((a, b) => a.channel - b.channel).forEach((c) => mergedChannels.push(c));
+        });
+
+        mergedNotes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+        state.notes = mergedNotes;
+        state.channels = mergedChannels;
+        state.defaultChannelOrder = mergedChannels.map((c) => c.uid);
+        state.selectedChannels = new Set(mergedChannels.map((c) => c.uid));
+        state.midiDuration = maxDur;
+        state.duration = Math.max(maxDur, state.extAudioBuffer ? state.extAudioBuffer.duration : 0);
+
+        if (state.midiFiles.length > 0) {
+          state.tempoMap = state.midiFiles[0].tempoMap;
+          state.timeSigMap = state.midiFiles[0].timeSigMap;
+        } else {
+          state.tempoMap = [{ tick: 0, tempoUs: 500000, bpm: 120, time: 0, beat: 0 }];
+          state.timeSigMap = [{ tick: 0, num: 4, den: 4, time: 0 }];
+        }
+
+        renderMidiFileList();
+        renderChannelList();
+        const names = state.midiFiles.map((f) => f.fileName).join(' + ');
+        document.getElementById('trackStatusText').textContent = state.midiFiles.length > 0
+          ? `已载入 ${state.midiFiles.length} 个 MIDI（${state.channels.length} 通道）：${names}`
+          : '未载入 MIDI 文件';
+        stopPlayback();
+      }
+
+      function renderMidiFileList() {
+        const el = document.getElementById('midiFileList');
+        el.innerHTML = '';
+        if (state.midiFiles.length === 0) {
+          el.innerHTML = '<div class="empty-hint">暂无 MIDI 文件</div>';
+          return;
+        }
+        state.midiFiles.forEach((mf, idx) => {
+          const row = document.createElement('div');
+          row.className = 'file-chip';
+          row.innerHTML = `<span class="truncate"><span class="small-badge mn">M${idx + 1}</span> ${mf.fileName}</span>`;
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'compact-btn';
+          rmBtn.textContent = '×';
+          rmBtn.addEventListener('click', () => {
+            state.midiFiles.splice(idx, 1);
+            rebuildMergedMidi();
+          });
+          row.appendChild(rmBtn);
+          el.appendChild(row);
+        });
+      }
+
+      let dragChIdx = -1;
+
+      function moveChannel(from, to) {
+        if (from === to || from < 0 || to < 0 || from >= state.channels.length || to >= state.channels.length) return;
+        const [item] = state.channels.splice(from, 1);
+        state.channels.splice(to, 0, item);
+        renderChannelList();
+        renderFrame(state.currentTime);
+      }
+
+      function renderChannelList() {
+        const el = document.getElementById('channelList');
+        el.innerHTML = '';
+        if (state.channels.length === 0) {
+          el.innerHTML = '<div class="empty-hint">尚未载入通道</div>';
+          return;
+        }
+        const multiFile = state.midiFiles.length > 1;
+        const visibleOrder = new Map();
+        getOrderedVisibleChannels().forEach((c, i) => visibleOrder.set(c.uid, i + 1));
+
+        state.channels.forEach((ch, idx) => {
+          const isSel = state.selectedChannels.has(ch.uid);
+          const row = document.createElement('div');
+          row.className = `channel-item${isSel ? '' : ' inactive'}`;
+          row.draggable = true;
+
+          row.addEventListener('dragstart', (e) => {
+            dragChIdx = idx;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(idx));
+          });
+          row.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            row.classList.add('drag-over');
+          });
+          row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            row.classList.remove('drag-over');
+            if (dragChIdx !== -1 && dragChIdx !== idx) moveChannel(dragChIdx, idx);
+            dragChIdx = -1;
+          });
+          row.addEventListener('dragend', () => { dragChIdx = -1; row.classList.remove('drag-over'); });
+
+          const handle = document.createElement('span');
+          handle.className = 'drag-handle';
+          handle.textContent = '≡';
+          handle.title = '拖拽调整通道上下顺序';
+
+          const main = document.createElement('div');
+          main.className = 'channel-main';
+          main.addEventListener('click', () => {
+            if (state.selectedChannels.has(ch.uid)) state.selectedChannels.delete(ch.uid);
+            else state.selectedChannels.add(ch.uid);
+            renderChannelList();
+            renderFrame(state.currentTime);
+          });
+
+          const cb = document.createElement('span');
+          cb.className = `check-box${isSel ? ' checked' : ''}`;
+          cb.textContent = isSel ? '✓' : '';
+          main.appendChild(cb);
+
+          if (!state.alphaMode && isSel) {
+            const ord = document.createElement('span');
+            ord.className = 'small-badge mn';
+            ord.textContent = `#${visibleOrder.get(ch.uid)}`;
+            main.appendChild(ord);
+          }
+
+          const info = document.createElement('div');
+          info.className = 'truncate';
+          info.style.flex = '1';
+          const fTag = multiFile ? `<span class="small-badge mn">M${ch.fileIndex}</span> ` : '';
+          info.innerHTML = `${fTag}<span class="mi">CH</span> <span class="mn">${ch.channel + 1}</span> · ${ch.name} (<span class="mn">${ch.noteCount}</span>)`;
+          main.appendChild(info);
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'compact-btn';
+          upBtn.textContent = '↑';
+          upBtn.disabled = idx === 0;
+          upBtn.addEventListener('click', (e) => { e.stopPropagation(); moveChannel(idx, idx - 1); });
+
+          const dnBtn = document.createElement('button');
+          dnBtn.type = 'button';
+          dnBtn.className = 'compact-btn';
+          dnBtn.textContent = '↓';
+          dnBtn.disabled = idx === state.channels.length - 1;
+          dnBtn.addEventListener('click', (e) => { e.stopPropagation(); moveChannel(idx, idx + 1); });
+
+          const soloBtn = document.createElement('button');
+          soloBtn.type = 'button';
+          soloBtn.className = 'compact-btn';
+          const isSolo = isSel && state.selectedChannels.size === 1;
+          if (isSolo) soloBtn.classList.add('active');
+          soloBtn.textContent = 'Solo';
+          soloBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isSolo) state.channels.forEach((c) => state.selectedChannels.add(c.uid));
+            else { state.selectedChannels.clear(); state.selectedChannels.add(ch.uid); }
+            renderChannelList();
+            renderFrame(state.currentTime);
+          });
+
+          row.appendChild(handle);
+          row.appendChild(main);
+          row.appendChild(upBtn);
+          row.appendChild(dnBtn);
+          row.appendChild(soloBtn);
+          el.appendChild(row);
+        });
+      }
+
+      async function handleMidiFiles(fileList, append) {
+        if (!fileList || fileList.length === 0) return;
+        if (!append) state.midiFiles = [];
+        for (let i = 0; i < fileList.length; i++) {
+          const f = fileList[i];
+          try {
+            const buf = await f.arrayBuffer();
+            const parsed = parseMidiBuffer(buf, f.name);
+            state.midiFiles.push({ id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, ...parsed });
+          } catch (err) {
+            document.getElementById('exportStatusText').textContent = `解析失败：${err.message}`;
+          }
+        }
+        rebuildMergedMidi();
+      }
+
+      async function handleAudioFile(file) {
+        if (!file) return;
+        ensureAudio();
+        try {
+          const buf = await file.arrayBuffer();
+          const decoded = await audioCtx.decodeAudioData(buf);
+          state.extAudioBuffer = decoded;
+          state.extAudioName = file.name;
+          state.duration = Math.max(state.midiDuration, decoded.duration);
+          document.getElementById('audioFileStatus').textContent = `外部音频：${file.name}`;
+          document.getElementById('removeAudioBtn').disabled = false;
+          updateTimeUI();
+          if (state.isPlaying) startExternalAudioAt(state.currentTime);
+        } catch (err) {
+          document.getElementById('exportStatusText').textContent = `音频解码失败：${err.message}`;
+        }
+      }
+
+      /* =======================================================================
+         11. 严格双色色盘、颜色记忆库与实时预览
+         ======================================================================= */
+      let curH = 183, curS = 36, curL = 60;
+
+      function loadColorMemory() {
+        const raw = safeGet(STORAGE_KEY);
+        if (raw) {
+          try {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr) && arr.length > 0) {
+              state.colorMemory = arr.filter((x) => x && normalizeHex(x.bg) && normalizeHex(x.fg)).slice(0, MAX_MEMORY);
+              return;
+            }
+          } catch (_) {}
+        }
+        state.colorMemory = [
+          { bg: '#75B9BD', fg: '#FFFFFF' },
+          { bg: '#808080', fg: '#FFFFFF' },
+          { bg: '#181A1E', fg: '#F6F3EB' }
+        ];
+      }
+
+      function saveColorMemoryPair(bg, fg) {
+        state.colorMemory = state.colorMemory.filter((x) => !(x.bg === bg && x.fg === fg));
+        state.colorMemory.unshift({ bg, fg });
+        if (state.colorMemory.length > MAX_MEMORY) state.colorMemory.length = MAX_MEMORY;
+        safeSet(STORAGE_KEY, JSON.stringify(state.colorMemory));
+        renderColorMemory();
+      }
+
+      function renderColorMemory() {
+        const el = document.getElementById('colorMemoryList');
+        el.innerHTML = '';
+        state.colorMemory.forEach((pair) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'memory-item';
+          const bgName = getChineseColorName(pair.bg);
+          const fgName = getChineseColorName(pair.fg);
+          btn.innerHTML = `<span class="memory-name">${bgName} / ${fgName}</span><span class="memory-hex mn">${pair.bg} · ${pair.fg}</span>`;
+          btn.addEventListener('click', () => {
+            state.previewBgHex = pair.bg;
+            state.previewFgHex = pair.fg;
+            state.committedBgHex = pair.bg;
+            state.committedFgHex = pair.fg;
+            applyPreviewColors();
+            syncColorSlidersFromTarget();
+          });
+          el.appendChild(btn);
+        });
+      }
+
+      function drawHueWheel() {
+        const canvas = document.getElementById('hueWheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const cx = w / 2, cy = h / 2, rOuter = 62, rInner = 42;
+
+        ctx.fillStyle = state.previewBgHex;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = state.previewFgHex;
+        ctx.fillStyle = state.previewFgHex;
+
+        // 外环与内环
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, rOuter, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, rInner, 0, Math.PI * 2); ctx.stroke();
+
+        // 12 刻度与 R/Y/G/C/B/M 方位标签
+        const labels = ['R', 'Y', 'G', 'C', 'B', 'M'];
+        ctx.font = 'italic 600 12px "STIX Two Text", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < 6; i++) {
+          const rad = ((i * 60 - 90) * Math.PI) / 180;
+          const x1 = cx + Math.cos(rad) * rInner;
+          const y1 = cy + Math.sin(rad) * rInner;
+          const x2 = cx + Math.cos(rad) * rOuter;
+          const y2 = cy + Math.sin(rad) * rOuter;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+          const lx = cx + Math.cos(rad) * (rOuter + 10);
+          const ly = cy + Math.sin(rad) * (rOuter + 10);
+          ctx.fillText(labels[i], lx, ly);
+        }
+
+        // 当前色相指示器
+        const hRad = ((curH - 90) * Math.PI) / 180;
+        const rMid = (rOuter + rInner) / 2;
+        const ix = cx + Math.cos(hRad) * rMid;
+        const iy = cy + Math.sin(hRad) * rMid;
+        ctx.beginPath();
+        ctx.arc(ix, iy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = state.previewBgHex;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = state.previewFgHex;
+        ctx.stroke();
+
+        // 中心显示目标 B / C
+        ctx.fillStyle = state.previewFgHex;
+        ctx.font = 'italic 600 18px "STIX Two Text", Georgia, serif';
+        ctx.fillText(state.editingTarget === 'bg' ? 'B' : 'C', cx, cy);
+      }
+
+      function applyPreviewColors() {
+        document.documentElement.style.setProperty('--bg', state.previewBgHex);
+        document.documentElement.style.setProperty('--fg', state.previewFgHex);
+        state.bgRgb = hexToRgb(state.previewBgHex);
+        state.fgRgb = hexToRgb(state.previewFgHex);
+        document.getElementById('bgHexInput').value = state.previewBgHex;
+        document.getElementById('fgHexInput').value = state.previewFgHex;
+
+        const pairText = `${getChineseColorName(state.previewBgHex)} / ${getChineseColorName(state.previewFgHex)}`;
+        document.getElementById('colorPairName').textContent = pairText;
+
+        const isPending = state.previewBgHex !== state.committedBgHex || state.previewFgHex !== state.committedFgHex;
+        document.getElementById('pendingBadge').classList.toggle('hidden', !isPending);
+
+        updateFavicon(state.previewBgHex, state.previewFgHex);
+        drawHueWheel();
+        renderFrame(state.currentTime);
+      }
+
+      function syncColorSlidersFromTarget() {
+        const hex = state.editingTarget === 'bg' ? state.previewBgHex : state.previewFgHex;
+        const [r, g, b] = hexToRgb(hex);
+        [curH, curS, curL] = rgbToHsl(r, g, b);
+        document.getElementById('satSlider').value = curS;
+        document.getElementById('litSlider').value = curL;
+        document.getElementById('satValText').textContent = `${curS}%`;
+        document.getElementById('litValText').textContent = `${curL}%`;
+        document.getElementById('hslReadout').textContent = `H ${curH}° · S ${curS}% · L ${curL}%`;
+        drawHueWheel();
+      }
+
+      function updateTargetFromHsl() {
+        const [r, g, b] = hslToRgb(curH, curS, curL);
+        const hex = rgbToHex(r, g, b);
+        if (state.editingTarget === 'bg') state.previewBgHex = hex;
+        else state.previewFgHex = hex;
+        document.getElementById('satValText').textContent = `${curS}%`;
+        document.getElementById('litValText').textContent = `${curL}%`;
+        document.getElementById('hslReadout').textContent = `H ${curH}° · S ${curS}% · L ${curL}%`;
+        applyPreviewColors();
+      }
+
+      /* =======================================================================
+         12. 像素颗粒度旋钮与交互事件绑定
+         ======================================================================= */
+      function updatePixelKnobUI() {
+        const angle = -135 + state.pixelNorm * 270;
+        const rad = ((angle - 90) * Math.PI) / 180;
+        const x2 = 40 + Math.cos(rad) * 20;
+        const y2 = 40 + Math.sin(rad) * 20;
+        const ptr = document.getElementById('knobPointer');
+        ptr.setAttribute('x2', x2.toFixed(1));
+        ptr.setAttribute('y2', y2.toFixed(1));
+        document.getElementById('pixelKnobSvg').setAttribute('aria-valuenow', String(Math.round(state.pixelNorm * 100)));
+
+        const { w, h } = getLogicalResolution();
+        const areaPct = Math.round(((w * h) / (VIRTUAL_W * VIRTUAL_H)) * 100);
+        document.getElementById('resReadout').textContent = `${w} × ${h}`;
+        document.getElementById('areaReadout').textContent = `${areaPct}%`;
+        renderFrame(state.currentTime);
+      }
+
+      function syncModeAndPendulumUI() {
+        const qm = document.getElementById('quickModeBtn');
+        const am = document.getElementById('advModeBtn');
+        if (state.alphaMode) {
+          qm.textContent = 'α 模式';
+          qm.classList.remove('active');
+          am.textContent = 'α 模式（单线合并）';
+          am.classList.remove('active');
+        } else {
+          qm.textContent = '分轨模式';
+          qm.classList.add('active');
+          am.textContent = '分轨模式（虚线相连）';
+          am.classList.add('active');
+        }
+
+        const qp = document.getElementById('quickPendulumBtn');
+        const ap = document.getElementById('advPendulumBtn');
+        qp.textContent = `节拍摆锤：${state.pendulumEnabled ? '开' : '关'}`;
+        qp.classList.toggle('active', state.pendulumEnabled);
+        ap.textContent = `节拍摆锤：${state.pendulumEnabled ? '开' : '关'}`;
+        ap.classList.toggle('active', state.pendulumEnabled);
+        renderChannelList();
+        renderFrame(state.currentTime);
+      }
+
+      function bindAllEvents() {
+        // 播放控制
+        document.getElementById('playPauseBtn').addEventListener('click', () => {
+          if (state.isPlaying) pausePlayback();
+          else startPlayback();
+        });
+        document.getElementById('stopBtn').addEventListener('click', stopPlayback);
+        document.getElementById('seekSlider').addEventListener('input', (e) => {
+          const t = (Number(e.target.value) / 1000) * state.duration;
+          state.currentTime = t;
+          if (state.isPlaying) startPlayback(t);
+          else { renderFrame(t); updateTimeUI(); }
+        });
+
+        // 模式与摆锤快捷切换
+        const toggleMode = () => { state.alphaMode = !state.alphaMode; syncModeAndPendulumUI(); };
+        const togglePendulum = () => { state.pendulumEnabled = !state.pendulumEnabled; syncModeAndPendulumUI(); };
+        document.getElementById('quickModeBtn').addEventListener('click', toggleMode);
+        document.getElementById('advModeBtn').addEventListener('click', toggleMode);
+        document.getElementById('quickPendulumBtn').addEventListener('click', togglePendulum);
+        document.getElementById('advPendulumBtn').addEventListener('click', togglePendulum);
+
+        // 导出按钮
+        document.getElementById('exportBtn').addEventListener('click', handleExportClick);
+
+        // 文件输入
+        document.getElementById('midiFileInput').addEventListener('change', (e) => {
+          handleMidiFiles(e.target.files, false);
+          e.target.value = '';
+        });
+        document.getElementById('appendMidiInput').addEventListener('change', (e) => {
+          handleMidiFiles(e.target.files, true);
+          e.target.value = '';
+        });
+        document.getElementById('clearMidiBtn').addEventListener('click', () => {
+          state.midiFiles = [];
+          rebuildMergedMidi();
+        });
+        document.getElementById('demo1Btn').addEventListener('click', () => {
+          state.midiFiles = [{ id: 'demo1', ...createDemoMidi(1) }];
+          rebuildMergedMidi();
+        });
+        document.getElementById('demo2Btn').addEventListener('click', () => {
+          state.midiFiles = [{ id: 'demo2', ...createDemoMidi(2) }];
+          rebuildMergedMidi();
+        });
+
+        document.getElementById('audioFileInput').addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) handleAudioFile(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('removeAudioBtn').addEventListener('click', () => {
+          stopExternalAudio();
+          state.extAudioBuffer = null;
+          state.extAudioName = '';
+          state.duration = state.midiDuration;
+          document.getElementById('audioFileStatus').textContent = '音频源：内置 MIDI 合成器';
+          document.getElementById('removeAudioBtn').disabled = true;
+          updateTimeUI();
+        });
+        document.getElementById('audioOffsetSlider').addEventListener('input', (e) => {
+          state.extAudioOffsetMs = Number(e.target.value);
+          document.getElementById('audioOffsetText').textContent = `${state.extAudioOffsetMs} ms`;
+          if (state.isPlaying && state.extAudioBuffer) startExternalAudioAt(state.currentTime);
+        });
+
+        // 全局拖放导入 .mid 或音频
+        const dropOverlay = document.getElementById('dropOverlay');
+        window.addEventListener('dragover', (e) => {
+          if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
+            e.preventDefault();
+            dropOverlay.classList.add('visible');
+          }
+        });
+        window.addEventListener('dragleave', (e) => {
+          if (e.relatedTarget === null) dropOverlay.classList.remove('visible');
+        });
+        window.addEventListener('drop', (e) => {
+          if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+          e.preventDefault();
+          dropOverlay.classList.remove('visible');
+          const files = Array.from(e.dataTransfer.files);
+          const mids = files.filter((f) => /\.midi?$/i.test(f.name));
+          const auds = files.filter((f) => !/\.midi?$/i.test(f.name));
+          if (mids.length > 0) handleMidiFiles(mids, false);
+          if (auds.length > 0) handleAudioFile(auds[0]);
+        });
+
+        // 画布内拖动摆锤摆心
+        const getCanvasPt = (e) => {
+          const rect = vizCanvas.getBoundingClientRect();
+          return {
+            x: ((e.clientX - rect.left) / rect.width) * VIRTUAL_W,
+            y: ((e.clientY - rect.top) / rect.height) * VIRTUAL_H
+          };
+        };
+        vizCanvas.addEventListener('pointerdown', (e) => {
+          if (!state.pendulumEnabled) return;
+          const pt = getCanvasPt(e);
+          const dx = pt.x - state.pendulumPivot.x;
+          const dy = pt.y - state.pendulumPivot.y;
+          if (Math.hypot(dx, dy) < 42) {
+            state.draggingPivot = true;
+            vizCanvas.setPointerCapture(e.pointerId);
+          }
+        });
+        vizCanvas.addEventListener('pointermove', (e) => {
+          if (!state.draggingPivot) return;
+          const pt = getCanvasPt(e);
+          state.pendulumPivot.x = Math.max(24, Math.min(VIRTUAL_W - 24, pt.x));
+          state.pendulumPivot.y = Math.max(24, Math.min(VIRTUAL_H - 24, pt.y));
+          renderFrame(state.currentTime);
+        });
+        vizCanvas.addEventListener('pointerup', () => { state.draggingPivot = false; });
+
+        // 颜色目标切换与色相环拖动
+        document.getElementById('editBgBtn').addEventListener('click', () => {
+          state.editingTarget = 'bg';
+          document.getElementById('editBgBtn').classList.add('active');
+          document.getElementById('editFgBtn').classList.remove('active');
+          syncColorSlidersFromTarget();
+        });
+        document.getElementById('editFgBtn').addEventListener('click', () => {
+          state.editingTarget = 'fg';
+          document.getElementById('editFgBtn').classList.add('active');
+          document.getElementById('editBgBtn').classList.remove('active');
+          syncColorSlidersFromTarget();
+        });
+
+        const wheel = document.getElementById('hueWheelCanvas');
+        let wheelDragging = false;
+        const pickHue = (e) => {
+          const rect = wheel.getBoundingClientRect();
+          const x = e.clientX - rect.left - rect.width / 2;
+          const y = e.clientY - rect.top - rect.height / 2;
+          curH = (Math.round((Math.atan2(y, x) * 180) / Math.PI) + 90 + 360) % 360;
+          updateTargetFromHsl();
+        };
+        wheel.addEventListener('pointerdown', (e) => { wheelDragging = true; wheel.setPointerCapture(e.pointerId); pickHue(e); });
+        wheel.addEventListener('pointermove', (e) => { if (wheelDragging) pickHue(e); });
+        wheel.addEventListener('pointerup', () => { wheelDragging = false; });
+
+        document.getElementById('satSlider').addEventListener('input', (e) => { curS = Number(e.target.value); updateTargetFromHsl(); });
+        document.getElementById('litSlider').addEventListener('input', (e) => { curL = Number(e.target.value); updateTargetFromHsl(); });
+
+        document.getElementById('bgHexInput').addEventListener('change', (e) => {
+          const h = normalizeHex(e.target.value);
+          if (h) { state.previewBgHex = h; applyPreviewColors(); syncColorSlidersFromTarget(); }
+          else e.target.value = state.previewBgHex;
+        });
+        document.getElementById('fgHexInput').addEventListener('change', (e) => {
+          const h = normalizeHex(e.target.value);
+          if (h) { state.previewFgHex = h; applyPreviewColors(); syncColorSlidersFromTarget(); }
+          else e.target.value = state.previewFgHex;
+        });
+
+        document.getElementById('applyColorBtn').addEventListener('click', () => {
+          state.committedBgHex = state.previewBgHex;
+          state.committedFgHex = state.previewFgHex;
+          saveColorMemoryPair(state.committedBgHex, state.committedFgHex);
+          applyPreviewColors();
+        });
+        document.getElementById('revertColorBtn').addEventListener('click', () => {
+          state.previewBgHex = state.committedBgHex;
+          state.previewFgHex = state.committedFgHex;
+          applyPreviewColors();
+          syncColorSlidersFromTarget();
+        });
+        document.getElementById('invertColorBtn').addEventListener('click', () => {
+          const tmp = state.previewBgHex;
+          state.previewBgHex = state.previewFgHex;
+          state.previewFgHex = tmp;
+          applyPreviewColors();
+          syncColorSlidersFromTarget();
+        });
+        document.getElementById('resetDefaultColorBtn').addEventListener('click', () => {
+          state.previewBgHex = '#75B9BD';
+          state.previewFgHex = '#FFFFFF';
+          state.committedBgHex = '#75B9BD';
+          state.committedFgHex = '#FFFFFF';
+          saveColorMemoryPair('#75B9BD', '#FFFFFF');
+          applyPreviewColors();
+          syncColorSlidersFromTarget();
+        });
+
+        // 高级设置折叠抽屉（默认收起）
+        const advBtn = document.getElementById('advToggleBtn');
+        const advContent = document.getElementById('advContent');
+        const advIcon = document.getElementById('advToggleIcon');
+        advBtn.addEventListener('click', () => {
+          const open = advContent.classList.toggle('open');
+          advBtn.setAttribute('aria-expanded', String(open));
+          advIcon.textContent = open ? '− 收起' : '+ 展开';
+        });
+
+        // 通道批量按钮
+        document.getElementById('selectAllChBtn').addEventListener('click', () => {
+          state.channels.forEach((c) => state.selectedChannels.add(c.uid));
+          renderChannelList();
+          renderFrame(state.currentTime);
+        });
+        document.getElementById('resetChOrderBtn').addEventListener('click', () => {
+          const ord = new Map();
+          state.defaultChannelOrder.forEach((uid, i) => ord.set(uid, i));
+          state.channels.sort((a, b) => (ord.get(a.uid) ?? 999) - (ord.get(b.uid) ?? 999));
+          renderChannelList();
+          renderFrame(state.currentTime);
+        });
+        document.getElementById('audioSyncFilterBtn').addEventListener('click', (e) => {
+          state.audioSyncFilter = !state.audioSyncFilter;
+          e.target.textContent = `音频同步筛选：${state.audioSyncFilter ? '开' : '关'}`;
+          e.target.classList.toggle('active', state.audioSyncFilter);
+        });
+
+        // 像素颗粒度旋钮（拖拽 / 滚轮 / 键盘 / 双击重置）
+        const knob = document.getElementById('pixelKnobSvg');
+        let knobDrag = false, knobStartY = 0, knobStartVal = 0;
+        knob.addEventListener('pointerdown', (e) => {
+          knobDrag = true; knobStartY = e.clientY; knobStartVal = state.pixelNorm;
+          knob.setPointerCapture(e.pointerId);
+        });
+        knob.addEventListener('pointermove', (e) => {
+          if (!knobDrag) return;
+          state.pixelNorm = Math.max(0, Math.min(1, knobStartVal + (knobStartY - e.clientY) / 140));
+          updatePixelKnobUI();
+        });
+        knob.addEventListener('pointerup', () => { knobDrag = false; });
+        knob.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          state.pixelNorm = Math.max(0, Math.min(1, state.pixelNorm + (e.deltaY < 0 ? 0.05 : -0.05)));
+          updatePixelKnobUI();
+        }, { passive: false });
+        knob.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+            e.preventDefault(); state.pixelNorm = Math.min(1, state.pixelNorm + 0.05); updatePixelKnobUI();
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+            e.preventDefault(); state.pixelNorm = Math.max(0, state.pixelNorm - 0.05); updatePixelKnobUI();
+          }
+        });
+        knob.addEventListener('dblclick', () => { state.pixelNorm = 0; updatePixelKnobUI(); });
+
+        // 线粗、流速、摆速与摆心归位
+        document.getElementById('thicknessSlider').addEventListener('input', (e) => {
+          state.lineThickness = Number(e.target.value);
+          document.getElementById('thicknessText').textContent = `${state.lineThickness} px`;
+          renderFrame(state.currentTime);
+        });
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+          state.flowSpeed = Number(e.target.value);
+          document.getElementById('speedText').textContent = `${state.flowSpeed} px/s`;
+          renderFrame(state.currentTime);
+        });
+        document.getElementById('swingSpeedSlider').addEventListener('input', (e) => {
+          state.pendulumSwingSpeed = Number(e.target.value);
+          document.getElementById('swingSpeedText').textContent = `${state.pendulumSwingSpeed.toFixed(2)}×`;
+          renderFrame(state.currentTime);
+        });
+        document.getElementById('resetPivotBtn').addEventListener('click', () => {
+          state.pendulumPivot = { x: LINE_MARGIN, y: LINE_MARGIN };
+          renderFrame(state.currentTime);
+        });
+      }
+
+      /* =======================================================================
+         13. 安全启动入口
+         ======================================================================= */
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          loadColorMemory();
+          renderColorMemory();
+          initExportFormatSelect();
+          bindAllEvents();
+          applyPreviewColors();
+          syncColorSlidersFromTarget();
+          updatePixelKnobUI();
+          // 默认载入内置示例 1，打开即可直接点击播放体验
+          state.midiFiles = [{ id: 'demo1', ...createDemoMidi(1) }];
+          rebuildMergedMidi();
+        } catch (err) {
+          console.error('初始化错误:', err);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
